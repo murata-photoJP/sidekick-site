@@ -126,3 +126,13 @@ py -3.10 tools/preview_static_site.py --port 3334    # http://127.0.0.1:3334/sid
   identity は Sidekick QR repository の `docs/release_artifact_1.1.1.json`）へ。**1.0.0 / 1.0.1 / 1.1.0 の ZIP は置いたまま・上書きしない**（link はしない）。
 - 製品ページの本文は版・Download だけを変えた（ZIP の大きさは約 35 KB のまま）。title・meta description・nav・sitemap は変えない。
 - 固定テスト: `tests/site/test_sidekick_qr_product_page.py`（1.1.1 の link・SHA、1.0.0 / 1.0.1 / 1.1.0 が不変で残る）、`tests/site/test_sidekick_qr_web_validation.py`（copy ごとの版、1.1.1 の core）。
+
+## 13. Sidekick QR 1.1.2（2026-10-25、HD-SIDEKICKQR-034 / -035 / -036）
+
+- タイトルは任意（URL / EXIF 共通）。URL Card の地 = 192（`#c0c0c0`）・暗い文字。URL が空・撮影情報の無い写真では、主 QR の無い Card（Secondary `/card/qr` だけ・地 `#d6ecf8`）。
+  EXIF Card（白）・QR の寸法・Secondary の URL・`/exif` は変えない。Human Acceptance は 1.1.2-rc.2（HD-SIDEKICKQR-036）。
+- `/sidekick-qr-app/` = Sidekick QR source `2666d10` の書き出し（core = Portable 1.1.2）。validation surface の copy は 1.0.0 のまま。
+- Download: 製品ページ（JA 1 か所・EN 2 か所）は **`/downloads/sidekick-qr/SidekickQR-1.1.2.zip`**（36,549 bytes、SHA-256 `699b48de5ed68d619741d2d2a41a278bcf7c50a6633c5c832957896cbe70412b`、
+  identity は Sidekick QR repository の `docs/release_artifact_1.1.2.json`）へ。**1.0.0 / 1.0.1 / 1.1.0 / 1.1.1 の ZIP は置いたまま・上書きしない**（link はしない）。
+- 製品ページの本文: 版・Download（ZIP の大きさ 約 35 KB → 約 36 KB）と、使い方の 1 文（タイトル・説明は任意、URL が空・撮影情報なしなら QR なしのカード）。title・meta description・nav・sitemap は変えない。
+- 更新履歴（JA / EN）に 2026-10-25 の 1 件を追加。

@@ -1,6 +1,6 @@
 // Sidekick QR —— 画面（UI）と保存（Exporter）（HD-SIDEKICKQR-002、AI-15970）。
 //
-// 画像を選ぶ → URL を入力 → タイトル（必須）・説明（任意）→［カードを作成］→ Card preview →［PNGとして保存］。
+// 画像を選ぶ → URL を入力（空なら主 QR の無い Card）→ タイトル・説明（どちらも任意）→［カードを作成］→ Card preview →［PNGとして保存］。
 // mode（HD-SIDEKICKQR-026）: URL mode = 入力した URL が Primary QR（今までどおり）/ EXIF mode = 写真の許可した撮影情報の text が Primary QR。
 //   EXIF は **EXIF mode を選んだときだけ** 読む（exif_reader.js、allow-list）。読んだ内容は画面に表示し、Primary QR には同じ内容を
 //   EXIF Viewer の URL（https://www.sidekick-lab.com/exif#v=1&…、HD-SIDEKICKQR-028）として入れる。QR を読んだ人の画面には表示どおりの撮影情報が出る。
@@ -12,7 +12,7 @@
 
 (function (root) {
   const SAVE_FILENAME = "sidekick-qr-card.png";
-  const NO_EXIF_MESSAGE = "撮影情報がありません。URLモードを使ってください。";
+  const NO_EXIF_MESSAGE = "撮影情報がありません。［カードを作成］を押すと、撮影情報のQRコードなしでカードを作ります。";
 
   function start() {
     const $ = (id) => document.getElementById(id);
@@ -171,16 +171,13 @@
       const problems = [];
       if (!bitmap) problems.push("画像を選んでください。");
       if (cardMode === "url") {
-        if (!checked) problems.push("リンク先URLを入力してください。");
-        else if (!checked.ok) problems.push(...checked.errors);
+        if (checked && !checked.ok) problems.push(...checked.errors);   // 空欄は主 QR の無い Card（1.1.2-rc.2）
       } else if (bitmap && exifText === null) {
         problems.push("撮影情報を読み込んでいます。少し待ってから、もう一度押してください。");
-      } else if (bitmap && !exifText) {
-        problems.push(NO_EXIF_MESSAGE);
       }
-      if (!title) problems.push("タイトルを入力してください。");
       if (problems.length) { setStatus(problems.join(" "), true); return; }
-      const payload = cardMode === "url" ? checked.href : exifUrl;
+      // 主 QR に入れるもの。URL が空・撮影情報が無いときは null = 主 QR の無い Card（地 = 薄い水色、Secondary QR だけ。HD-SIDEKICKQR-035）
+      const payload = cardMode === "url" ? (checked ? checked.href : null) : (exifText ? exifUrl : null);
       const mine = sequence;
       makeButton.disabled = true;
       setStatus("カードを作っています…", false);
@@ -189,8 +186,10 @@
         if (mine !== sequence) return;                  // 作っている間に入力が変わった
         current = { blob: built.card, url: URL.createObjectURL(built.card) };
         image.src = current.url;
-        $("encoded-label").textContent = cardMode === "url" ? "QRコードに入っているURL:" : "QRコードに入っているURL（撮影情報のページ）:";
-        $("encoded-url").textContent = built.payload;
+        $("encoded-label").textContent = payload === null
+          ? (cardMode === "url" ? "リンク先URLが空なので、QRコードなしのカードです。" : "撮影情報が無いので、撮影情報のQRコードなしのカードです。")
+          : (cardMode === "url" ? "QRコードに入っているURL:" : "QRコードに入っているURL（撮影情報のページ）:");
+        $("encoded-url").textContent = built.payload || "";
         result.hidden = false;
         saveButton.disabled = false;
         setStatus("カードができました。内容を確認して［PNGとして保存］を押してください。", false);

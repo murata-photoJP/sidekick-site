@@ -26,9 +26,12 @@
   const SECONDARY_QR_BORDER = 4;
   // Card の見た目（Sidekick シリーズの色: Planner Card = 黒、Sidekick QR URL = 灰、Sidekick QR EXIF = 白）。
   // 具体的な濃度・frame は Human Review で実物を見て決める（HD-SIDEKICKQR-026）。1.1.1: URL の地 = 128（#808080）、文字は明るく。
+  // 1.1.2: URL の地 = 192（#c0c0c0）、文字は暗く（192 の地では白い文字が読めない、HD-SIDEKICKQR-034）。
   const STYLES = Object.freeze({
-    url: Object.freeze({ background: "#808080", frame: "#aab1b7", rule: null, ink: "#ffffff", subInk: "#e6e9ec" }),
+    url: Object.freeze({ background: "#c0c0c0", frame: "#9aa1a7", rule: null, ink: "#1d2328", subInk: "#3d454c" }),
     exif: Object.freeze({ background: "#ffffff", frame: "#c7cdd2", rule: null, ink: "#1d2328", subInk: "#59636c" }),
+    // 1.1.2-rc.2: 主 QR の無い Card（URL が空・撮影情報が無い）= 薄い水色、Secondary QR だけ（HD-SIDEKICKQR-035）
+    none: Object.freeze({ background: "#d6ecf8", frame: "#9fbfd6", rule: null, ink: "#1d2328", subInk: "#3d4f5c" }),
   });
   const MAT = 48;                // 写真の上・左・右の余白（px）。下は帯の余白（Card Engine の padding）が続く
   const FRAME_GAP = 12;          // 写真の縁と細線の間（px）
@@ -48,18 +51,21 @@
   }
 
   // {mode = "url", bitmap, title, description, href}。href = URL mode では利用者の URL、EXIF mode では EXIF Viewer の URL
-  //   → {card: Blob(PNG), mode, payload, qrPng: Blob(PNG), qr, secondaryQrPng: Blob(PNG), secondaryQr}
+  //   href が null なら主 QR の無い Card（地 = STYLES.none、Secondary QR だけ。1.1.2-rc.2、HD-SIDEKICKQR-035）
+  //   → {card: Blob(PNG), mode, payload, qrPng: Blob(PNG) | null, qr | null, secondaryQrPng: Blob(PNG), secondaryQr}
   async function render({ mode = "url", bitmap, title, description, href }) {
-    const style = STYLES[mode];
-    if (!style) throw new Error("unknown card mode");
-    const payload = href;
-    if (typeof payload !== "string" || !payload) throw new Error("no QR payload");
-    const qr = root.SidekickQr.encode(payload, { ecc: "M" });
-    const qrPng = await root.SidekickQr.toPngBlob(qr, { scale: QR_SCALE, border: QR_BORDER });
+    if (!STYLES[mode] || mode === "none") throw new Error("unknown card mode");
+    const noPrimary = href === null;
+    const style = noPrimary ? STYLES.none : STYLES[mode];
+    const payload = noPrimary ? null : href;
+    if (!noPrimary && (typeof payload !== "string" || !payload)) throw new Error("no QR payload");
+    const qr = noPrimary ? null : root.SidekickQr.encode(payload, { ecc: "M" });
+    const qrPng = noPrimary ? null : await root.SidekickQr.toPngBlob(qr, { scale: QR_SCALE, border: QR_BORDER });
     const secondaryQr = root.SidekickQr.encode(PRODUCT_PAGE_URL, { ecc: "M" });
     const secondaryQrPng = await root.SidekickQr.toPngBlob(secondaryQr, { scale: SECONDARY_QR_SCALE, border: SECONDARY_QR_BORDER });
     const card = await root.SidekickCardEngine.compose({
       qrPng,
+      noPrimary,
       image: async (cardWidth) => photoLayout(bitmap, cardWidth, style),
       title,
       lines: description ? [["", description]] : [],

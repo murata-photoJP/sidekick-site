@@ -89,7 +89,7 @@
       <label for="url">2. リンク先URL</label>
       <input id="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://">
       <ul id="url-messages" class="messages" hidden aria-live="polite"></ul>
-      <p class="hint">http:// または https:// で始まるURLをQRコードにします。</p>
+      <p class="hint">http:// または https:// で始まるURLをQRコードにします。空欄のままなら、QRコードなしのカードを作ります。</p>
     </div>
 
     <div id="exif-section" hidden>
@@ -99,8 +99,8 @@
       <p class="hint">画像を選ぶと、ここに表示されます。表示された内容だけがQRコードに入り、読んだ人の画面にもこの内容だけが表示されます（撮影情報はページのアドレスの「#」より後ろに入り、Sidekick Lab のサーバーへは送られません）。</p>
     </div>
 
-    <label for="title">3. タイトル</label>
-    <input id="title" type="text" maxlength="80" autocomplete="off" required>
+    <label for="title">3. タイトル <span class="optional">（任意）</span></label>
+    <input id="title" type="text" maxlength="80" autocomplete="off">
 
     <label for="description">説明 <span class="optional">（任意・1行）</span></label>
     <input id="description" type="text" maxlength="120" autocomplete="off">

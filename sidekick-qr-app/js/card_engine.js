@@ -64,9 +64,10 @@
 
   // input:
   //   qrPng:   Blob（QR の PNG。**加工しない**。等倍・整数座標・補間なしで置く）
+  //   noPrimary（任意、1.1.2 追加）: true なら主 QR を置かない（qrPng 不要）。Card の幅 = minWidth、文字は帯の幅いっぱいまで使える。
   //   image:   async (cardWidth) => ({source, x, y, width, height, areaHeight, areaFill?})
   //            上段の画像領域（高さ areaHeight）に source を (x, y, width, height) で描く。areaFill があれば先に領域をその色で塗る（contain の余白）。
-  //   title:   見出し 1 行
+  //   title:   見出し 1 行（空なら描かず、行をその分上に詰める。1.1.2 追加）
   //   lines:   [[label, value], ...]（label が空なら値だけの行）
   //            frame（任意、2026-09-30 追加）: {x, y, width, height, lineWidth, color} があれば、写真の周りにその矩形の細線を描く（Sidekick QR 1.1.0 の mat / frame）。
   //   style（任意、2026-09-30 追加）: {background, rule}。Card の地の色と、写真と帯の区切り線（rule が null なら描かない）。無ければ今までの CARD の値。
@@ -77,28 +78,29 @@
   //            Secondary QR は主 QR より小さくなければならない（SECONDARY_QR_TOO_LARGE）。qrPng が無いときの描画は追加前と同一。
   // → Promise<Blob>（image/png）
   async function compose(input) {
-    if (!input || !(input.qrPng instanceof Blob) || input.qrPng.size === 0) {
+    const noPrimary = Boolean(input) && input.noPrimary === true;
+    if (!input || (!noPrimary && (!(input.qrPng instanceof Blob) || input.qrPng.size === 0))) {
       throw new CardEngineError("QR_MISSING", "no QR image");
     }
     if (typeof input.image !== "function") throw new CardEngineError("IMAGE_MISSING", "no image");
 
-    const qr = await withObjectUrl(input.qrPng, loadImage);
-    const qrWidth = qr.naturalWidth;
-    const qrHeight = qr.naturalHeight;
+    const qr = noPrimary ? null : await withObjectUrl(input.qrPng, loadImage);
+    const qrWidth = qr ? qr.naturalWidth : 0;
+    const qrHeight = qr ? qr.naturalHeight : 0;
     const pad = CARD.padding;
-    const cardWidth = cardWidthFor(qrWidth);
+    const cardWidth = qr ? cardWidthFor(qrWidth) : CARD.minWidth;
 
     const brandQrPng = input.branding && input.branding.qrPng;
     const brandQr = brandQrPng instanceof Blob && brandQrPng.size > 0 ? await withObjectUrl(brandQrPng, loadImage) : null;
-    if (brandQr && (brandQr.naturalWidth >= qrWidth || brandQr.naturalHeight >= qrHeight)) {
+    if (qr && brandQr && (brandQr.naturalWidth >= qrWidth || brandQr.naturalHeight >= qrHeight)) {
       throw new CardEngineError("SECONDARY_QR_TOO_LARGE", "the secondary QR must be smaller than the main QR");
     }
     const picture = await input.image(cardWidth);
 
     // 見出し・行が占める高さ（下の ③ と同じ送り幅）。Secondary QR はこの下に置くので、足りなければ帯を伸ばす。
-    let textHeight = 76;
+    let textHeight = input.title ? 76 : 0;
     for (const [label] of input.lines || []) textHeight += (label ? 36 : 0) + 60;
-    const bandInner = brandQr ? Math.max(qrHeight, textHeight + 16 + brandQr.naturalHeight) : qrHeight;
+    const bandInner = brandQr ? Math.max(qrHeight, textHeight + 16 + brandQr.naturalHeight) : Math.max(qrHeight, textHeight);
     const bandHeight = bandInner + 2 * pad;
     const canvas = document.createElement("canvas");
     canvas.width = cardWidth;
@@ -132,18 +134,23 @@
     }
 
     // ② QR: 等倍・整数座標・補間なし。周りは白（quiet zone は PNG 自体が持っている）。
-    const qrX = cardWidth - pad - qrWidth;
+    //    主 QR が無い Card（noPrimary）は qrX = Card の右端とみなし、文字の幅を帯いっぱいにする。
+    const qrX = qr ? cardWidth - pad - qrWidth : cardWidth;
     const qrY = picture.areaHeight + pad;
-    context.imageSmoothingEnabled = false;
-    context.drawImage(qr, qrX, qrY);
-    context.imageSmoothingEnabled = true;
+    if (qr) {
+      context.imageSmoothingEnabled = false;
+      context.drawImage(qr, qrX, qrY);
+      context.imageSmoothingEnabled = true;
+    }
 
     // ③ 見出し・行 と ④ branding（QR の外、左側）
     const textX = pad;
     const textWidth = qrX - 2 * pad;
     let y = qrY;
-    drawText(context, input.title, textX, y, "700 44px system-ui, sans-serif", ink, textWidth);
-    y += 76;
+    if (input.title) {
+      drawText(context, input.title, textX, y, "700 44px system-ui, sans-serif", ink, textWidth);
+      y += 76;
+    }
     for (const [label, value] of input.lines || []) {
       if (label) {
         drawText(context, label, textX, y, "600 26px system-ui, sans-serif", subInk, textWidth);
