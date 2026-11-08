@@ -80,6 +80,19 @@
  .cp-moon.out{fill:none;stroke-dasharray:3 2}
  .cp-text{font-size:11px;fill:var(--fg)}
  .cp-text.sub{fill:var(--sub);font-size:10px}
+ /* 2026-11-08（v4 の 360°）: Planner の 360° プレビューと同じ配色（空は昼の色 hsl(205 55% 78%) = legacy_preview_terrain_renderer.js の
+    SKY_BASE_DAY、地平線は濃い線、見る方向は緑の点線、ターゲット方向は赤の破線） */
+ .cp-sky360{fill:hsl(205 55% 78%);stroke:#222;stroke-width:.8}
+ .cp-grid{stroke:#fff;stroke-opacity:.55;stroke-width:.6}
+ .cp-horizon360{stroke:#222;stroke-width:1}
+ .cp-target-dir{stroke:#d62728;stroke-width:1;stroke-dasharray:4 3}
+ .cp-view-dir{stroke:#1b5e20;stroke-width:1.2;stroke-dasharray:2 3}
+ .cp-axis{font-size:9px;fill:var(--sub)}
+ .cp-legend.dir-target{fill:#d62728}
+ .cp-legend.dir-view{fill:#1b5e20}
+ .cp-legend.now{font-weight:700}
+ .cp-sun.now{fill:#ffd400;stroke:#d62728;stroke-width:1.6}
+ .cp-moon.now{fill:#f4f1e6;stroke:#283593;stroke-width:1.6}
  .m0-bg{fill:var(--card);stroke:var(--line)}
  .m0-line{stroke:var(--accent);stroke-width:2}
  .m0-arrow{fill:var(--accent)}
@@ -118,6 +131,9 @@
   .cp-terrain-fuji{fill:#2c3440;stroke:#8fa0b4}.cp-terrain-occluded{stroke:#c9d2dc}
   .cp-structure{fill:#2c3440;stroke:#8fa0b4}}
  .cp-legend{font-size:9px;fill:var(--fg);paint-order:stroke;stroke:var(--bg);stroke-width:2.5px;stroke-linejoin:round}
+ .st-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:6px;background:#0d1626}
+ #star-trails-canvas{display:block;min-width:720px;width:100%}
+ #star-trails-caption span{display:block}
  .attr{font-size:11px;color:var(--sub);margin:6px 0 0}
  .attr a{color:var(--accent)}
  @media (max-width:360px){body{padding:14px 11px 36px}h1{font-size:19px}
@@ -138,6 +154,12 @@
  </div>
 
  <p class="integrity" id="received-integrity" role="status" hidden></p>
+
+ <section id="star-trails" hidden>
+  <h2>星の軌跡のイメージ（360°）</h2>
+  <div class="st-scroll" id="star-trails-scroll"><canvas id="star-trails-canvas" role="img"></canvas></div>
+  <p class="caption" id="star-trails-caption"></p>
+ </section>
 
  <section id="summary" hidden>
   <h2>撮影計画</h2>
@@ -203,7 +225,7 @@
 </main>
 <script>
 "use strict";
-const SPEC = {"codes": {"DECOMPRESSED_TOO_LARGE": "DECOMPRESSED_TOO_LARGE", "DUPLICATE_KEY": "DUPLICATE_KEY", "EMPTY_FRAGMENT": "EMPTY_FRAGMENT", "ENCODED_TOO_LARGE": "ENCODED_TOO_LARGE", "INVALID_CONTAINER": "INVALID_CONTAINER", "INVALID_DATETIME": "INVALID_DATETIME", "INVALID_ENUM": "INVALID_ENUM", "INVALID_JSON": "INVALID_JSON", "INVALID_LENGTH": "INVALID_LENGTH", "INVALID_RANGE": "INVALID_RANGE", "INVALID_SCHEMA": "INVALID_SCHEMA", "INVALID_TIMEZONE": "INVALID_TIMEZONE", "INVALID_TYPE": "INVALID_TYPE", "NON_FINITE_NUMBER": "NON_FINITE_NUMBER", "NOT_SIDEKICK_QR": "NOT_SIDEKICK_QR", "PAYLOAD_TOO_LARGE": "PAYLOAD_TOO_LARGE", "TRAILING_DATA": "TRAILING_DATA", "UNSUPPORTED_BROWSER": "UNSUPPORTED_BROWSER", "UNSUPPORTED_GENRE": "UNSUPPORTED_GENRE", "UNSUPPORTED_VERSION": "UNSUPPORTED_VERSION"}, "datetime_length": 20, "decompressed_max": 8192, "detail_fields": [["resolved_target_latitude_deg", "ターゲット 緯度"], ["resolved_target_longitude_deg", "ターゲット 経度"], ["resolved_target_elevation_m", "ターゲット 標高 (m)"]], "fields": [{"kind": "version", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "share_format_version", "vocabulary": null, "wire": "v"}, {"kind": "genre", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "plan_genre", "vocabulary": null, "wire": "g"}, {"kind": "number", "max_utf8": null, "maximum": 90.0, "minimum": -90.0, "semantic": "observer_latitude_deg", "vocabulary": null, "wire": "ox"}, {"kind": "number", "max_utf8": null, "maximum": 180.0, "minimum": -180.0, "semantic": "observer_longitude_deg", "vocabulary": null, "wire": "oy"}, {"kind": "number", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "observer_ground_elevation_m", "vocabulary": null, "wire": "oz"}, {"kind": "number", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "observer_height_m", "vocabulary": null, "wire": "oh"}, {"kind": "datetime", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "utc_datetime", "vocabulary": null, "wire": "td"}, {"kind": "timezone", "max_utf8": 64, "maximum": null, "minimum": null, "semantic": "timezone", "vocabulary": null, "wire": "tz"}, {"kind": "identifier", "max_utf8": 64, "maximum": null, "minimum": null, "semantic": "poi_id", "vocabulary": null, "wire": "pi"}, {"kind": "identifier", "max_utf8": 64, "maximum": null, "minimum": null, "semantic": "alignment_target_id", "vocabulary": null, "wire": "ti"}, {"kind": "number", "max_utf8": null, "maximum": 90.0, "minimum": -90.0, "semantic": "resolved_target_latitude_deg", "vocabulary": null, "wire": "rx"}, {"kind": "number", "max_utf8": null, "maximum": 180.0, "minimum": -180.0, "semantic": "resolved_target_longitude_deg", "vocabulary": null, "wire": "ry"}, {"kind": "number", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "resolved_target_elevation_m", "vocabulary": null, "wire": "rz"}, {"kind": "number", "max_utf8": null, "maximum": 360.0, "minimum": 0.0, "semantic": "celestial_azimuth_deg", "vocabulary": null, "wire": "ca"}, {"kind": "number", "max_utf8": null, "maximum": 90.0, "minimum": -90.0, "semantic": "celestial_altitude_deg", "vocabulary": null, "wire": "ce"}, {"kind": "number", "max_utf8": null, "maximum": 360.0, "minimum": 0.0, "semantic": "target_azimuth_deg", "vocabulary": null, "wire": "ta"}, {"kind": "number", "max_utf8": null, "maximum": 90.0, "minimum": -90.0, "semantic": "target_elevation_angle_deg", "vocabulary": null, "wire": "te"}, {"kind": "enum", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "dem_elevation_status", "vocabulary": ["DEM_ELEVATION_BILINEAR", "DEM_NO_DATA_OR_SEA_UNDISTINGUISHED", "NOT_REQUESTED", "TILE_FETCH_FAILED"], "wire": "sd"}, {"kind": "enum", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "elevation_convergence_status", "vocabulary": ["DEM_FIXED_POINT_CONVERGED", "ELEVATION_ITERATION_CONVERGED", "NOT_EXECUTED"], "wire": "sc"}, {"kind": "enum", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "alignment_resolution_status", "vocabulary": ["DEM_PEAK_REFINED_CANDIDATE", "EXISTING_PROTOTYPE_FIXED_REFERENCE", "NOT_RESOLVED", "REAL_DEM_COMPARISON_CANDIDATE"], "wire": "sa"}, {"kind": "number_or_null", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "focal_length_mm", "vocabulary": null, "wire": "fl"}, {"kind": "label", "max_utf8": 128, "maximum": null, "minimum": null, "semantic": "poi_label", "vocabulary": null, "wire": "pl"}, {"kind": "enum", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "alignment_target_resolver_kind", "vocabulary": ["DEM_PEAK_REFINED_FROM_FIXED_POINT", "FIXED_POINT", "REAL_DEM_COMPARISON_FIXED_POINT"], "wire": "rk"}], "internal_only_fields": ["alignment_target_id", "plan_genre", "poi_id", "alignment_target_resolver_kind", "dem_elevation_status", "elevation_convergence_status", "alignment_resolution_status", "share_format_version"], "primary_fields": [["poi_label", "被写体"], ["observer_latitude_deg", "撮影地点 緯度"], ["observer_longitude_deg", "撮影地点 経度"], ["observer_ground_elevation_m", "撮影地点の地面標高 (m)"], ["observer_height_m", "目線の高さ (m)"], ["celestial_azimuth_deg", "{celestial}の方位角 (°)"], ["celestial_altitude_deg", "{celestial}の高度角 (°)"], ["target_azimuth_deg", "ターゲットの方位角 (°)"], ["target_elevation_angle_deg", "ターゲットの仰角 (°)"], ["focal_length_mm", "焦点距離 (mm)"]], "raw_compressed_max": 2953, "supported_genres": ["diamond_fuji", "pearl_fuji"], "supported_versions": [1], "v2": {"celestial_models": ["APPARENT_STANDARD"], "compass_labels": ["北", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東", "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西"], "dem_statuses": ["DEM_ELEVATION_BILINEAR", "DEM_NO_DATA_OR_SEA_UNDISTINGUISHED", "NOT_REQUESTED", "TILE_FETCH_FAILED"], "display_mode_labels": {"guide": "軌跡ガイド", "real": "実在星"}, "display_modes": ["guide", "real"], "duration_max_minutes": 525600, "genre_labels": {"solar_lunar": "太陽・月", "star_landscape": "星景", "star_trails": "星景（星の軌跡）"}, "genre_titles": {"solar_lunar": "太陽・月の撮影計画", "star_landscape": "星景の撮影計画", "star_trails": "星の軌跡"}, "genres": ["solar_lunar", "star_landscape", "star_trails"], "identifier_max_utf8": 64, "interval_state": "VISIBLE", "keys": {"instant": ["a", "h", "m", "w"], "interval": ["a", "b", "d", "e", "q", "s", "w", "x"], "moon": ["a", "e", "f", "p"], "observer": ["h", "s", "x", "y", "z"], "presentation": ["a", "e", "f", "t"], "reference": ["a", "e", "i", "k", "l", "p", "s", "x", "y", "z"], "sector": ["a", "h", "l", "r"], "solar_lunar": ["m", "n", "s"], "star": ["c", "k", "o"], "star_trails": ["d", "k", "m"], "sun": ["a", "e"], "time": ["d", "z"], "top": ["b", "g", "o", "p", "r", "t", "v"]}, "label_max_utf8": 128, "milky_way": "milky_way", "resolution_statuses": ["DEM_PEAK_REFINED_CANDIDATE", "EXISTING_PROTOTYPE_FIXED_REFERENCE", "NOT_RESOLVED", "REAL_DEM_COMPARISON_CANDIDATE"], "resolver_kinds": ["DEM_PEAK_REFINED_FROM_FIXED_POINT", "FIXED_POINT", "REAL_DEM_COMPARISON_FIXED_POINT"], "sky_object_ids": ["big_dipper", "cassiopeia", "jupiter", "m31", "mars", "milky_way", "moon", "orion", "pleiades", "polaris", "saturn", "scorpius", "sirius", "summer_triangle", "ursa_minor", "vega", "venus", "winter_triangle"], "sky_object_names": {"big_dipper": "北斗七星", "cassiopeia": "カシオペヤ座", "jupiter": "木星", "m31": "アンドロメダ銀河(M31)", "mars": "火星", "milky_way": "天の川", "moon": "月", "orion": "オリオン座", "pleiades": "すばる", "polaris": "北極星", "saturn": "土星", "scorpius": "さそり座", "sirius": "シリウス", "summer_triangle": "夏の大三角", "ursa_minor": "こぐま座", "vega": "ベガ(織姫星)", "venus": "金星", "winter_triangle": "冬の大三角"}, "terrain_range_max_m": 200000, "terrain_range_min_m": 1000, "timezone_max_utf8": 64, "version": 2}, "viewer": {"composition_reference_note": "見え方は参考です。", "earth_radius_m": 6371008.8, "fuji_genre_labels": {"diamond_fuji": "ダイヤモンド富士", "pearl_fuji": "パール富士"}, "fuji_poi_ids": ["POI-FUJI-PROTOTYPE"], "genre_celestial_labels": {"diamond_fuji": "太陽", "pearl_fuji": "月"}, "google_maps_search_base": "https://www.google.com/maps/search/?api=1&query=", "ground_unconfirmed_label": "DEM地盤高未確認", "gsi_attribution_label": "地理院タイル", "gsi_attribution_suffix": "（国土地理院）", "gsi_attribution_url": "https://maps.gsi.go.jp/development/ichiran.html", "gsi_basemap_tile_id": "pale", "gsi_basemap_zoom_max": 17, "gsi_basemap_zoom_min": 5, "gsi_tile_base": "https://cyberjapandata.gsi.go.jp/xyz/", "map_point_zoom": 13, "map_tile_timeout_ms": 12000, "planner_product_url": "https://www.sidekick-lab.com/sidekick-planner", "plateau_attribution_label": "PLATEAU", "plateau_attribution_suffix": "（国土交通省）の3D都市モデルを加工して作成", "plateau_attribution_url": "https://www.mlit.go.jp/plateau/", "poi_display_names": {"POI-AIZUWAKAMATSU-CASTLE-PROTOTYPE": "会津若松城", "POI-AKADAKE-YATSUGATAKE-PROTOTYPE": "赤岳（八ヶ岳）", "POI-AKAISHIDAKE-PROTOTYPE": "赤石岳", "POI-AKAUSHIDAKE-PROTOTYPE": "赤牛岳", "POI-AKITA-PORT-TOWER-PROTOTYPE": "秋田ポートタワー・セリオン", "POI-AMIDADAKE-PROTOTYPE": "阿弥陀岳", "POI-ASAMAYAMA-PROTOTYPE": "浅間山", "POI-BANDAISAN-PROTOTYPE": "磐梯山", "POI-BAY-BRIDGE-PROTOTYPE": "横浜ベイブリッジ", "POI-BEPPU-TOWER-PROTOTYPE": "別府タワー", "POI-BITCHU-MATSUYAMA-CASTLE-PROTOTYPE": "備中松山城", "POI-CHOGATAKE-PROTOTYPE": "蝶ヶ岳", "POI-CHOKAISAN-PROTOTYPE": "鳥海山", "POI-DAIGOJI-PAGODA-PROTOTYPE": "醍醐寺五重塔", "POI-DAISEN-PROTOTYPE": "大山", "POI-EBOSHIDAKE-PROTOTYPE": "烏帽子岳", "POI-EITAI-BRIDGE-PROTOTYPE": "永代橋", "POI-FUJI-PROTOTYPE": "富士山", "POI-FUKUOKA-TOWER-PROTOTYPE": "福岡タワー", "POI-GENBAKU-DOME-PROTOTYPE": "原爆ドーム", "POI-GOLD-TOWER-PROTOTYPE": "ゴールドタワー", "POI-GORYOKAKU-TOWER-PROTOTYPE": "五稜郭タワー", "POI-GORYUDAKE-PROTOTYPE": "五竜岳", "POI-HAKATA-PORT-TOWER-PROTOTYPE": "博多ポートタワー", "POI-HAKUSAN-PROTOTYPE": "白山", "POI-HIJIRIDAKE-PROTOTYPE": "聖岳", "POI-HIKONE-CASTLE-PROTOTYPE": "彦根城", "POI-HIMEJI-CASTLE-PROTOTYPE": "姫路城", "POI-HIROSAKI-CASTLE-PROTOTYPE": "弘前城", "POI-HOKKAIDO-TENTOKU-DAIKANNON-PROTOTYPE": "北海道天徳大観音", "POI-HORYUJI-PAGODA-PROTOTYPE": "法隆寺五重塔", "POI-INUYAMA-CASTLE-PROTOTYPE": "犬山城", "POI-ISHIYAMADERA-PAGODA-PROTOTYPE": "石山寺多宝塔", "POI-ISHIZUCHISAN-PROTOTYPE": "石鎚山", "POI-IWAKISAN-PROTOTYPE": "岩木山", "POI-JONENDAKE-PROTOTYPE": "常念岳", "POI-KACHIDOKI-BRIDGE-PROTOTYPE": "勝鬨橋", "POI-KAIKOMAGATAKE-PROTOTYPE": "甲斐駒ヶ岳", "POI-KAIKYO-YUME-TOWER-PROTOTYPE": "海峡ゆめタワー", "POI-KANNONDAKE-PROTOTYPE": "観音岳（鳳凰三山）", "POI-KARAMATSUDAKE-PROTOTYPE": "唐松岳", "POI-KARASAWADAKE-PROTOTYPE": "涸沢岳", "POI-KASAGATAKE-PROTOTYPE": "笠ヶ岳", "POI-KASHIMAYARIGATAKE-PROTOTYPE": "鹿島槍ヶ岳", "POI-KAWASAKIDAISHI-PAGODA-PROTOTYPE": "川崎大師八角五重塔", "POI-KISOKOMAGATAKE-PROTOTYPE": "木曽駒ヶ岳", "POI-KITADAKE-PROTOTYPE": "北岳", "POI-KITAHOTAKADAKE-PROTOTYPE": "北穂高岳", "POI-KIYOSU-BRIDGE-PROTOTYPE": "清洲橋", "POI-KOBE-PORT-TOWER-PROTOTYPE": "神戸ポートタワー", "POI-KOCHI-CASTLE-PROTOTYPE": "高知城", "POI-KOFUKUJI-PAGODA-PROTOTYPE": "興福寺五重塔", "POI-KUMAMOTO-CASTLE-PROTOTYPE": "熊本城", "POI-KUROBEGORODAKE-PROTOTYPE": "黒部五郎岳", "POI-KYOTO-TOWER-PROTOTYPE": "京都タワー", "POI-MAEHOTAKADAKE-PROTOTYPE": "前穂高岳", "POI-MARUGAME-CASTLE-PROTOTYPE": "丸亀城", "POI-MARUOKA-CASTLE-PROTOTYPE": "丸岡城", "POI-MATSUE-CASTLE-PROTOTYPE": "松江城", "POI-MATSUMOTO-CASTLE-PROTOTYPE": "松本城", "POI-MATSUYAMA-CASTLE-PROTOTYPE": "松山城", "POI-MITSUMATARENGEDAKE-PROTOTYPE": "三俣蓮華岳", "POI-MYOKOSAN-PROTOTYPE": "妙高山", "POI-NAGOYA-CASTLE-PROTOTYPE": "名古屋城", "POI-NAGOYA-TV-TOWER-PROTOTYPE": "名古屋テレビ塔", "POI-NARITASAN-PAGODA-PROTOTYPE": "成田山新勝寺三重塔", "POI-NISHIHOTAKADAKE-PROTOTYPE": "西穂高岳", "POI-NOGUCHIGORODAKE-PROTOTYPE": "野口五郎岳", "POI-NORIKURADAKE-PROTOTYPE": "乗鞍岳", "POI-ODAWARA-CASTLE-PROTOTYPE": "小田原城", "POI-OKUHOTAKADAKE-PROTOTYPE": "奥穂高岳", "POI-ONTAKESAN-PROTOTYPE": "御嶽山", "POI-OSAKA-CASTLE-PROTOTYPE": "大阪城", "POI-OTENJODAKE-PROTOTYPE": "大天井岳", "POI-RAINBOW-BRIDGE-PROTOTYPE": "レインボーブリッジ", "POI-SAPPORO-TV-TOWER-PROTOTYPE": "さっぽろテレビ塔", "POI-SEA-CANDLE-PROTOTYPE": "江の島シーキャンドル", "POI-SENJOGATAKE-PROTOTYPE": "仙丈ヶ岳", "POI-SENSOJI-PAGODA-PROTOTYPE": "浅草寺五重塔", "POI-SHIOMIDAKE-PROTOTYPE": "塩見岳", "POI-SHIROUMADAKE-PROTOTYPE": "白馬岳", "POI-SKYTREE-PROTOTYPE": "東京スカイツリー", "POI-SUGOROKUDAKE-PROTOTYPE": "双六岳", "POI-SUISHODAKE-PROTOTYPE": "水晶岳", "POI-TATEYAMA-PROTOTYPE": "立山（雄山）", "POI-TOJI-PAGODA-PROTOTYPE": "東寺五重塔", "POI-TOKYO-STATION-PROTOTYPE": "東京駅丸の内駅舎", "POI-TOKYO-TOWER-PROTOTYPE": "東京タワー", "POI-TSUBAKURODAKE-PROTOTYPE": "燕岳", "POI-TSURUGIDAKE-PROTOTYPE": "剱岳", "POI-TSUTENKAKU-PROTOTYPE": "通天閣", "POI-USHIKU-DAIBUTSU-PROTOTYPE": "牛久大仏", "POI-UTSUGIDAKE-PROTOTYPE": "空木岳", "POI-UWAJIMA-CASTLE-PROTOTYPE": "宇和島城", "POI-WARUSAWADAKE-PROTOTYPE": "悪沢岳（荒川三山）", "POI-WASHIBADAKE-PROTOTYPE": "鷲羽岳", "POI-YAKUSHIDAKE-PROTOTYPE": "薬師岳", "POI-YARIGATAKE-PROTOTYPE": "槍ヶ岳", "POI-YOKOHAMA-LANDMARK-TOWER-PROTOTYPE": "横浜ランドマークタワー", "POI-YOKOHAMA-MARINE-TOWER-PROTOTYPE": "横浜マリンタワー"}, "received_integrity": {"DEM_NO_DATA_OR_SEA_UNDISTINGUISHED": {"share_note": "", "text": "共有元の計算では、撮影地点の地盤高を確認できていません。計算結果は参考値です。", "tone": "caution"}, "NOT_REQUESTED": {"share_note": "この撮影計画の計算結果は参考値です（共有元の計算で地形データの状態を確認できません）。共有するときは、そのことも伝えてください。", "text": "共有元の計算では、地形データの状態を確認できません。計算結果は参考値です。", "tone": "alert"}, "TILE_FETCH_FAILED": {"share_note": "この撮影計画の計算結果は参考値です（共有元の計算で地形データを取得できていません）。共有するときは、そのことも伝えてください。", "text": "共有元の計算では、地形データを取得できていませんでした。計算結果は参考値です。", "tone": "alert"}}, "sensor_height_mm": 24.0, "sensor_width_mm": 36.0, "structure_faces": {"POI-BAY-BRIDGE-PROTOTYPE": "bay_bridge_faces.json", "POI-EITAI-BRIDGE-PROTOTYPE": "eitai_bridge_faces.json", "POI-GENBAKU-DOME-PROTOTYPE": "genbaku_dome_faces.json", "POI-HIMEJI-CASTLE-PROTOTYPE": "himeji_castle_faces.json", "POI-KACHIDOKI-BRIDGE-PROTOTYPE": "kachidoki_bridge_faces.json", "POI-KIYOSU-BRIDGE-PROTOTYPE": "kiyosu_bridge_faces.json", "POI-KOCHI-CASTLE-PROTOTYPE": "kochi_castle_faces.json", "POI-KUMAMOTO-CASTLE-PROTOTYPE": "kumamoto_castle_faces.json", "POI-KYOTO-TOWER-PROTOTYPE": "kyoto_tower_faces.json", "POI-MATSUE-CASTLE-PROTOTYPE": "matsue_castle_faces.json", "POI-MATSUMOTO-CASTLE-PROTOTYPE": "matsumoto_castle_faces.json", "POI-MATSUYAMA-CASTLE-PROTOTYPE": "matsuyama_castle_faces.json", "POI-NAGOYA-CASTLE-PROTOTYPE": "nagoya_castle_faces.json", "POI-NAGOYA-TV-TOWER-PROTOTYPE": "nagoya_tv_tower_faces.json", "POI-OSAKA-CASTLE-PROTOTYPE": "osaka_castle_faces.json", "POI-RAINBOW-BRIDGE-PROTOTYPE": "rainbow_bridge_faces.json", "POI-SAPPORO-TV-TOWER-PROTOTYPE": "sapporo_tv_tower_faces.json", "POI-SEA-CANDLE-PROTOTYPE": "sea_candle_faces.json", "POI-SENSOJI-PAGODA-PROTOTYPE": "sensoji_pagoda_faces.json", "POI-SKYTREE-PROTOTYPE": "skytree_faces.json", "POI-TOJI-PAGODA-PROTOTYPE": "toji_pagoda_faces.json", "POI-TOKYO-STATION-PROTOTYPE": "tokyo_station_faces.json", "POI-TOKYO-TOWER-PROTOTYPE": "tokyo_tower_faces.json", "POI-YOKOHAMA-LANDMARK-TOWER-PROTOTYPE": "yokohama_landmark_tower_faces.json", "POI-YOKOHAMA-MARINE-TOWER-PROTOTYPE": "yokohama_marine_tower_faces.json"}, "structure_faces_base": "/share-assets/plateau/", "sun_semi_diameter_deg": 0.2665, "terrain": {"azimuth_count_max": 241, "azimuth_count_min": 61, "azimuth_step_deg": 0.08, "distance_step_far_m": 300, "distance_step_near_m": 150, "elevation_tile_id": "dem_png", "far_zoom": 12, "far_zoom_wide": 11, "fov_margin": 1.1, "max_half_fov_deg": 60.0, "maximum_range_m": 120000, "minimum_range_m": 1000, "near_range_m": 15000, "near_zoom": 13, "range_beyond_target_m": 10000, "target_massif_radius_m": 22000, "target_side_m": 6000, "wide_fov_deg": 40.0}}, "wire_keys": ["v", "g", "ox", "oy", "oz", "oh", "td", "tz", "pi", "ti", "rx", "ry", "rz", "ca", "ce", "ta", "te", "sd", "sc", "sa", "fl", "pl", "rk"]};
+const SPEC = {"codes": {"DECOMPRESSED_TOO_LARGE": "DECOMPRESSED_TOO_LARGE", "DUPLICATE_KEY": "DUPLICATE_KEY", "EMPTY_FRAGMENT": "EMPTY_FRAGMENT", "ENCODED_TOO_LARGE": "ENCODED_TOO_LARGE", "INVALID_CONTAINER": "INVALID_CONTAINER", "INVALID_DATETIME": "INVALID_DATETIME", "INVALID_ENUM": "INVALID_ENUM", "INVALID_JSON": "INVALID_JSON", "INVALID_LENGTH": "INVALID_LENGTH", "INVALID_RANGE": "INVALID_RANGE", "INVALID_SCHEMA": "INVALID_SCHEMA", "INVALID_TIMEZONE": "INVALID_TIMEZONE", "INVALID_TYPE": "INVALID_TYPE", "NON_FINITE_NUMBER": "NON_FINITE_NUMBER", "NOT_SIDEKICK_QR": "NOT_SIDEKICK_QR", "PAYLOAD_TOO_LARGE": "PAYLOAD_TOO_LARGE", "TRAILING_DATA": "TRAILING_DATA", "UNSUPPORTED_BROWSER": "UNSUPPORTED_BROWSER", "UNSUPPORTED_GENRE": "UNSUPPORTED_GENRE", "UNSUPPORTED_VERSION": "UNSUPPORTED_VERSION"}, "datetime_length": 20, "decompressed_max": 8192, "detail_fields": [["resolved_target_latitude_deg", "ターゲット 緯度"], ["resolved_target_longitude_deg", "ターゲット 経度"], ["resolved_target_elevation_m", "ターゲット 標高 (m)"]], "fields": [{"kind": "version", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "share_format_version", "vocabulary": null, "wire": "v"}, {"kind": "genre", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "plan_genre", "vocabulary": null, "wire": "g"}, {"kind": "number", "max_utf8": null, "maximum": 90.0, "minimum": -90.0, "semantic": "observer_latitude_deg", "vocabulary": null, "wire": "ox"}, {"kind": "number", "max_utf8": null, "maximum": 180.0, "minimum": -180.0, "semantic": "observer_longitude_deg", "vocabulary": null, "wire": "oy"}, {"kind": "number", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "observer_ground_elevation_m", "vocabulary": null, "wire": "oz"}, {"kind": "number", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "observer_height_m", "vocabulary": null, "wire": "oh"}, {"kind": "datetime", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "utc_datetime", "vocabulary": null, "wire": "td"}, {"kind": "timezone", "max_utf8": 64, "maximum": null, "minimum": null, "semantic": "timezone", "vocabulary": null, "wire": "tz"}, {"kind": "identifier", "max_utf8": 64, "maximum": null, "minimum": null, "semantic": "poi_id", "vocabulary": null, "wire": "pi"}, {"kind": "identifier", "max_utf8": 64, "maximum": null, "minimum": null, "semantic": "alignment_target_id", "vocabulary": null, "wire": "ti"}, {"kind": "number", "max_utf8": null, "maximum": 90.0, "minimum": -90.0, "semantic": "resolved_target_latitude_deg", "vocabulary": null, "wire": "rx"}, {"kind": "number", "max_utf8": null, "maximum": 180.0, "minimum": -180.0, "semantic": "resolved_target_longitude_deg", "vocabulary": null, "wire": "ry"}, {"kind": "number", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "resolved_target_elevation_m", "vocabulary": null, "wire": "rz"}, {"kind": "number", "max_utf8": null, "maximum": 360.0, "minimum": 0.0, "semantic": "celestial_azimuth_deg", "vocabulary": null, "wire": "ca"}, {"kind": "number", "max_utf8": null, "maximum": 90.0, "minimum": -90.0, "semantic": "celestial_altitude_deg", "vocabulary": null, "wire": "ce"}, {"kind": "number", "max_utf8": null, "maximum": 360.0, "minimum": 0.0, "semantic": "target_azimuth_deg", "vocabulary": null, "wire": "ta"}, {"kind": "number", "max_utf8": null, "maximum": 90.0, "minimum": -90.0, "semantic": "target_elevation_angle_deg", "vocabulary": null, "wire": "te"}, {"kind": "enum", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "dem_elevation_status", "vocabulary": ["DEM_ELEVATION_BILINEAR", "DEM_NO_DATA_OR_SEA_UNDISTINGUISHED", "NOT_REQUESTED", "TILE_FETCH_FAILED"], "wire": "sd"}, {"kind": "enum", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "elevation_convergence_status", "vocabulary": ["DEM_FIXED_POINT_CONVERGED", "ELEVATION_ITERATION_CONVERGED", "NOT_EXECUTED"], "wire": "sc"}, {"kind": "enum", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "alignment_resolution_status", "vocabulary": ["DEM_PEAK_REFINED_CANDIDATE", "EXISTING_PROTOTYPE_FIXED_REFERENCE", "NOT_RESOLVED", "REAL_DEM_COMPARISON_CANDIDATE"], "wire": "sa"}, {"kind": "number_or_null", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "focal_length_mm", "vocabulary": null, "wire": "fl"}, {"kind": "label", "max_utf8": 128, "maximum": null, "minimum": null, "semantic": "poi_label", "vocabulary": null, "wire": "pl"}, {"kind": "enum", "max_utf8": null, "maximum": null, "minimum": null, "semantic": "alignment_target_resolver_kind", "vocabulary": ["DEM_PEAK_REFINED_FROM_FIXED_POINT", "FIXED_POINT", "REAL_DEM_COMPARISON_FIXED_POINT"], "wire": "rk"}], "internal_only_fields": ["alignment_target_id", "plan_genre", "poi_id", "alignment_target_resolver_kind", "dem_elevation_status", "elevation_convergence_status", "alignment_resolution_status", "share_format_version"], "primary_fields": [["poi_label", "被写体"], ["observer_latitude_deg", "撮影地点 緯度"], ["observer_longitude_deg", "撮影地点 経度"], ["observer_ground_elevation_m", "撮影地点の地面標高 (m)"], ["observer_height_m", "目線の高さ (m)"], ["celestial_azimuth_deg", "{celestial}の方位角 (°)"], ["celestial_altitude_deg", "{celestial}の高度角 (°)"], ["target_azimuth_deg", "ターゲットの方位角 (°)"], ["target_elevation_angle_deg", "ターゲットの仰角 (°)"], ["focal_length_mm", "焦点距離 (mm)"]], "raw_compressed_max": 2953, "supported_genres": ["diamond_fuji", "pearl_fuji"], "supported_versions": [1], "v2": {"celestial_models": ["APPARENT_STANDARD"], "compass_labels": ["北", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東", "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西"], "dem_statuses": ["DEM_ELEVATION_BILINEAR", "DEM_NO_DATA_OR_SEA_UNDISTINGUISHED", "NOT_REQUESTED", "TILE_FETCH_FAILED"], "display_mode_labels": {"guide": "軌跡ガイド", "real": "実在星"}, "display_modes": ["guide", "real"], "duration_max_minutes": 525600, "genre_labels": {"solar_lunar": "太陽・月", "star_landscape": "星景", "star_trails": "星景（星の軌跡）"}, "genre_titles": {"solar_lunar": "太陽・月の撮影計画", "star_landscape": "星景の撮影計画", "star_trails": "星の軌跡"}, "genres": ["solar_lunar", "star_landscape", "star_trails"], "identifier_max_utf8": 64, "interval_state": "VISIBLE", "keys": {"instant": ["a", "h", "m", "w"], "interval": ["a", "b", "d", "e", "q", "s", "w", "x"], "moon": ["a", "e", "f", "p"], "observer": ["h", "s", "x", "y", "z"], "presentation": ["a", "e", "f", "t"], "reference": ["a", "e", "i", "k", "l", "p", "s", "x", "y", "z"], "sector": ["a", "h", "l", "r"], "solar_lunar": ["m", "n", "s"], "star": ["c", "k", "o"], "star_trails": ["d", "k", "m"], "sun": ["a", "e"], "time": ["d", "z"], "top": ["b", "g", "o", "p", "r", "t", "v"]}, "label_max_utf8": 128, "milky_way": "milky_way", "resolution_statuses": ["DEM_PEAK_REFINED_CANDIDATE", "EXISTING_PROTOTYPE_FIXED_REFERENCE", "NOT_RESOLVED", "REAL_DEM_COMPARISON_CANDIDATE"], "resolver_kinds": ["DEM_PEAK_REFINED_FROM_FIXED_POINT", "FIXED_POINT", "REAL_DEM_COMPARISON_FIXED_POINT"], "sky_object_ids": ["big_dipper", "cassiopeia", "jupiter", "m31", "mars", "milky_way", "moon", "orion", "pleiades", "polaris", "saturn", "scorpius", "sirius", "summer_triangle", "ursa_minor", "vega", "venus", "winter_triangle"], "sky_object_names": {"big_dipper": "北斗七星", "cassiopeia": "カシオペヤ座", "jupiter": "木星", "m31": "アンドロメダ銀河(M31)", "mars": "火星", "milky_way": "天の川", "moon": "月", "orion": "オリオン座", "pleiades": "すばる", "polaris": "北極星", "saturn": "土星", "scorpius": "さそり座", "sirius": "シリウス", "summer_triangle": "夏の大三角", "ursa_minor": "こぐま座", "vega": "ベガ(織姫星)", "venus": "金星", "winter_triangle": "冬の大三角"}, "terrain_range_max_m": 200000, "terrain_range_min_m": 1000, "timezone_max_utf8": 64, "version": 2}, "view": {"fields": ["a", "e", "k"], "focal_max_mm": 10000.0, "focal_min_mm": 1.0, "key": "p", "lens_frame": "frame", "lens_full_360": "full_360", "lens_kinds": ["frame", "full_360", "unspecified"], "lens_unspecified": "unspecified", "version": 4}, "viewer": {"composition_reference_note": "見え方は参考です。", "earth_radius_m": 6371008.8, "fuji_genre_labels": {"diamond_fuji": "ダイヤモンド富士", "pearl_fuji": "パール富士"}, "fuji_poi_ids": ["POI-FUJI-PROTOTYPE"], "genre_celestial_labels": {"diamond_fuji": "太陽", "pearl_fuji": "月"}, "google_maps_search_base": "https://www.google.com/maps/search/?api=1&query=", "ground_unconfirmed_label": "DEM地盤高未確認", "gsi_attribution_label": "地理院タイル", "gsi_attribution_suffix": "（国土地理院）", "gsi_attribution_url": "https://maps.gsi.go.jp/development/ichiran.html", "gsi_basemap_tile_id": "pale", "gsi_basemap_zoom_max": 17, "gsi_basemap_zoom_min": 5, "gsi_tile_base": "https://cyberjapandata.gsi.go.jp/xyz/", "map_point_zoom": 13, "map_tile_timeout_ms": 12000, "panorama": {"azimuth_step_deg": 1.0, "distance_step_far_m": 600, "far_zoom": 10, "landscape_360": {"altitudeHalfDeg": 90.0, "azimuthCenter": 180.0, "gridDeg": 30.0, "horizontalDeg": 360.0}, "near_zoom": 12, "nearest_zoom": 13, "redraw_every_rays": 60}, "planner_product_url": "https://www.sidekick-lab.com/sidekick-planner", "plateau_attribution_label": "PLATEAU", "plateau_attribution_suffix": "（国土交通省）の3D都市モデルを加工して作成", "plateau_attribution_url": "https://www.mlit.go.jp/plateau/", "poi_display_names": {"POI-AIZUWAKAMATSU-CASTLE-PROTOTYPE": "会津若松城", "POI-AKADAKE-YATSUGATAKE-PROTOTYPE": "赤岳（八ヶ岳）", "POI-AKAISHIDAKE-PROTOTYPE": "赤石岳", "POI-AKAUSHIDAKE-PROTOTYPE": "赤牛岳", "POI-AKITA-PORT-TOWER-PROTOTYPE": "秋田ポートタワー・セリオン", "POI-AMIDADAKE-PROTOTYPE": "阿弥陀岳", "POI-ASAMAYAMA-PROTOTYPE": "浅間山", "POI-BANDAISAN-PROTOTYPE": "磐梯山", "POI-BAY-BRIDGE-PROTOTYPE": "横浜ベイブリッジ", "POI-BEPPU-TOWER-PROTOTYPE": "別府タワー", "POI-BITCHU-MATSUYAMA-CASTLE-PROTOTYPE": "備中松山城", "POI-CHOGATAKE-PROTOTYPE": "蝶ヶ岳", "POI-CHOKAISAN-PROTOTYPE": "鳥海山", "POI-DAIGOJI-PAGODA-PROTOTYPE": "醍醐寺五重塔", "POI-DAISEN-PROTOTYPE": "大山", "POI-EBOSHIDAKE-PROTOTYPE": "烏帽子岳", "POI-EITAI-BRIDGE-PROTOTYPE": "永代橋", "POI-FUJI-PROTOTYPE": "富士山", "POI-FUKUOKA-TOWER-PROTOTYPE": "福岡タワー", "POI-GENBAKU-DOME-PROTOTYPE": "原爆ドーム", "POI-GOLD-TOWER-PROTOTYPE": "ゴールドタワー", "POI-GORYOKAKU-TOWER-PROTOTYPE": "五稜郭タワー", "POI-GORYUDAKE-PROTOTYPE": "五竜岳", "POI-HAKATA-PORT-TOWER-PROTOTYPE": "博多ポートタワー", "POI-HAKUSAN-PROTOTYPE": "白山", "POI-HIJIRIDAKE-PROTOTYPE": "聖岳", "POI-HIKONE-CASTLE-PROTOTYPE": "彦根城", "POI-HIMEJI-CASTLE-PROTOTYPE": "姫路城", "POI-HIROSAKI-CASTLE-PROTOTYPE": "弘前城", "POI-HOKKAIDO-TENTOKU-DAIKANNON-PROTOTYPE": "北海道天徳大観音", "POI-HORYUJI-PAGODA-PROTOTYPE": "法隆寺五重塔", "POI-INUYAMA-CASTLE-PROTOTYPE": "犬山城", "POI-ISHIYAMADERA-PAGODA-PROTOTYPE": "石山寺多宝塔", "POI-ISHIZUCHISAN-PROTOTYPE": "石鎚山", "POI-IWAKISAN-PROTOTYPE": "岩木山", "POI-JONENDAKE-PROTOTYPE": "常念岳", "POI-KACHIDOKI-BRIDGE-PROTOTYPE": "勝鬨橋", "POI-KAIKOMAGATAKE-PROTOTYPE": "甲斐駒ヶ岳", "POI-KAIKYO-YUME-TOWER-PROTOTYPE": "海峡ゆめタワー", "POI-KANNONDAKE-PROTOTYPE": "観音岳（鳳凰三山）", "POI-KARAMATSUDAKE-PROTOTYPE": "唐松岳", "POI-KARASAWADAKE-PROTOTYPE": "涸沢岳", "POI-KASAGATAKE-PROTOTYPE": "笠ヶ岳", "POI-KASHIMAYARIGATAKE-PROTOTYPE": "鹿島槍ヶ岳", "POI-KAWASAKIDAISHI-PAGODA-PROTOTYPE": "川崎大師八角五重塔", "POI-KISOKOMAGATAKE-PROTOTYPE": "木曽駒ヶ岳", "POI-KITADAKE-PROTOTYPE": "北岳", "POI-KITAHOTAKADAKE-PROTOTYPE": "北穂高岳", "POI-KIYOSU-BRIDGE-PROTOTYPE": "清洲橋", "POI-KOBE-PORT-TOWER-PROTOTYPE": "神戸ポートタワー", "POI-KOCHI-CASTLE-PROTOTYPE": "高知城", "POI-KOFUKUJI-PAGODA-PROTOTYPE": "興福寺五重塔", "POI-KUMAMOTO-CASTLE-PROTOTYPE": "熊本城", "POI-KUROBEGORODAKE-PROTOTYPE": "黒部五郎岳", "POI-KYOTO-TOWER-PROTOTYPE": "京都タワー", "POI-MAEHOTAKADAKE-PROTOTYPE": "前穂高岳", "POI-MARUGAME-CASTLE-PROTOTYPE": "丸亀城", "POI-MARUOKA-CASTLE-PROTOTYPE": "丸岡城", "POI-MATSUE-CASTLE-PROTOTYPE": "松江城", "POI-MATSUMOTO-CASTLE-PROTOTYPE": "松本城", "POI-MATSUYAMA-CASTLE-PROTOTYPE": "松山城", "POI-MITSUMATARENGEDAKE-PROTOTYPE": "三俣蓮華岳", "POI-MYOKOSAN-PROTOTYPE": "妙高山", "POI-NAGOYA-CASTLE-PROTOTYPE": "名古屋城", "POI-NAGOYA-TV-TOWER-PROTOTYPE": "名古屋テレビ塔", "POI-NARITASAN-PAGODA-PROTOTYPE": "成田山新勝寺三重塔", "POI-NISHIHOTAKADAKE-PROTOTYPE": "西穂高岳", "POI-NOGUCHIGORODAKE-PROTOTYPE": "野口五郎岳", "POI-NORIKURADAKE-PROTOTYPE": "乗鞍岳", "POI-ODAWARA-CASTLE-PROTOTYPE": "小田原城", "POI-OKUHOTAKADAKE-PROTOTYPE": "奥穂高岳", "POI-ONTAKESAN-PROTOTYPE": "御嶽山", "POI-OSAKA-CASTLE-PROTOTYPE": "大阪城", "POI-OTENJODAKE-PROTOTYPE": "大天井岳", "POI-RAINBOW-BRIDGE-PROTOTYPE": "レインボーブリッジ", "POI-SAPPORO-TV-TOWER-PROTOTYPE": "さっぽろテレビ塔", "POI-SEA-CANDLE-PROTOTYPE": "江の島シーキャンドル", "POI-SENJOGATAKE-PROTOTYPE": "仙丈ヶ岳", "POI-SENSOJI-PAGODA-PROTOTYPE": "浅草寺五重塔", "POI-SHIOMIDAKE-PROTOTYPE": "塩見岳", "POI-SHIROUMADAKE-PROTOTYPE": "白馬岳", "POI-SKYTREE-PROTOTYPE": "東京スカイツリー", "POI-SUGOROKUDAKE-PROTOTYPE": "双六岳", "POI-SUISHODAKE-PROTOTYPE": "水晶岳", "POI-TATEYAMA-PROTOTYPE": "立山（雄山）", "POI-TOJI-PAGODA-PROTOTYPE": "東寺五重塔", "POI-TOKYO-STATION-PROTOTYPE": "東京駅丸の内駅舎", "POI-TOKYO-TOWER-PROTOTYPE": "東京タワー", "POI-TSUBAKURODAKE-PROTOTYPE": "燕岳", "POI-TSURUGIDAKE-PROTOTYPE": "剱岳", "POI-TSUTENKAKU-PROTOTYPE": "通天閣", "POI-USHIKU-DAIBUTSU-PROTOTYPE": "牛久大仏", "POI-UTSUGIDAKE-PROTOTYPE": "空木岳", "POI-UWAJIMA-CASTLE-PROTOTYPE": "宇和島城", "POI-WARUSAWADAKE-PROTOTYPE": "悪沢岳（荒川三山）", "POI-WASHIBADAKE-PROTOTYPE": "鷲羽岳", "POI-YAKUSHIDAKE-PROTOTYPE": "薬師岳", "POI-YARIGATAKE-PROTOTYPE": "槍ヶ岳", "POI-YOKOHAMA-LANDMARK-TOWER-PROTOTYPE": "横浜ランドマークタワー", "POI-YOKOHAMA-MARINE-TOWER-PROTOTYPE": "横浜マリンタワー"}, "received_integrity": {"DEM_NO_DATA_OR_SEA_UNDISTINGUISHED": {"share_note": "", "text": "共有元の計算では、撮影地点の地盤高を確認できていません。計算結果は参考値です。", "tone": "caution"}, "NOT_REQUESTED": {"share_note": "この撮影計画の計算結果は参考値です（共有元の計算で地形データの状態を確認できません）。共有するときは、そのことも伝えてください。", "text": "共有元の計算では、地形データの状態を確認できません。計算結果は参考値です。", "tone": "alert"}, "TILE_FETCH_FAILED": {"share_note": "この撮影計画の計算結果は参考値です（共有元の計算で地形データを取得できていません）。共有するときは、そのことも伝えてください。", "text": "共有元の計算では、地形データを取得できていませんでした。計算結果は参考値です。", "tone": "alert"}}, "sensor_height_mm": 24.0, "sensor_width_mm": 36.0, "star_trails_max_draw_minutes": 1436, "star_trails_real_stars": [["dubhe", 165.9315, 61.7508], ["merak", 165.4605, 56.3824], ["phecda", 178.458, 53.6948], ["megrez", 183.85649999999998, 57.0326], ["alioth", 193.5075, 55.9598], ["mizar", 200.982, 54.9254], ["alkaid", 206.88449999999997, 49.3133], ["caph", 2.295, 59.1497], ["schedar", 10.1265, 56.5372], ["gamma_cas", 14.1765, 60.7167], ["ruchbah", 21.4545, 60.2353], ["segin", 28.599, 63.67], ["vega", 279.2355, 38.7837], ["altair", 297.69599999999997, 8.8683], ["deneb", 310.359, 45.2803], ["betelgeuse", 88.7925, 7.4071], ["sirius", 101.28750000000001, -16.7161], ["procyon", 114.825, 5.225], ["bellatrix", 81.2835, 6.3497], ["alnitak", 85.1895, -1.9426], ["alnilam", 84.054, -1.2019], ["mintaka", 83.001, -0.2991], ["saiph", 86.93849999999999, -9.6696], ["rigel", 78.6345, -8.2016], ["graffias", 241.35899999999998, -19.8055], ["dschubba", 240.084, -22.6217], ["fang", 239.7135, -26.1141], ["alniyat", 245.2965, -25.5928], ["antares", 247.35150000000002, -26.432], ["larawag", 252.54149999999998, -34.2932], ["xamidimura", 252.9675, -38.0474], ["pipirima", 253.0845, -38.0175], ["shaula", 263.4015, -37.1038], ["sargas", 264.33, -42.9978], ["lesath", 262.6905, -37.2958], ["polaris", 37.9545, 89.2642], ["kochab", 222.6765, 74.1556], ["pherkad", 230.1825, 71.8339], ["alcyone", 56.8716, 24.10514], ["arcturus", 213.915, 19.1824], ["regulus", 152.0925, 11.9672], ["alpheratz", 2.097, 29.0904], ["hamal", 31.794000000000004, 23.4624], ["spica", 201.2985, -11.1613], ["diphda", 10.8975, -17.9866], ["castor", 113.649, 31.8883], ["rasalhague", 263.733, 12.56]], "star_trails_verified_years": [1972, 2042], "structure_faces": {"POI-BAY-BRIDGE-PROTOTYPE": "bay_bridge_faces.json", "POI-EITAI-BRIDGE-PROTOTYPE": "eitai_bridge_faces.json", "POI-GENBAKU-DOME-PROTOTYPE": "genbaku_dome_faces.json", "POI-HIMEJI-CASTLE-PROTOTYPE": "himeji_castle_faces.json", "POI-KACHIDOKI-BRIDGE-PROTOTYPE": "kachidoki_bridge_faces.json", "POI-KIYOSU-BRIDGE-PROTOTYPE": "kiyosu_bridge_faces.json", "POI-KOCHI-CASTLE-PROTOTYPE": "kochi_castle_faces.json", "POI-KUMAMOTO-CASTLE-PROTOTYPE": "kumamoto_castle_faces.json", "POI-KYOTO-TOWER-PROTOTYPE": "kyoto_tower_faces.json", "POI-MATSUE-CASTLE-PROTOTYPE": "matsue_castle_faces.json", "POI-MATSUMOTO-CASTLE-PROTOTYPE": "matsumoto_castle_faces.json", "POI-MATSUYAMA-CASTLE-PROTOTYPE": "matsuyama_castle_faces.json", "POI-NAGOYA-CASTLE-PROTOTYPE": "nagoya_castle_faces.json", "POI-NAGOYA-TV-TOWER-PROTOTYPE": "nagoya_tv_tower_faces.json", "POI-OSAKA-CASTLE-PROTOTYPE": "osaka_castle_faces.json", "POI-RAINBOW-BRIDGE-PROTOTYPE": "rainbow_bridge_faces.json", "POI-SAPPORO-TV-TOWER-PROTOTYPE": "sapporo_tv_tower_faces.json", "POI-SEA-CANDLE-PROTOTYPE": "sea_candle_faces.json", "POI-SENSOJI-PAGODA-PROTOTYPE": "sensoji_pagoda_faces.json", "POI-SKYTREE-PROTOTYPE": "skytree_faces.json", "POI-TOJI-PAGODA-PROTOTYPE": "toji_pagoda_faces.json", "POI-TOKYO-STATION-PROTOTYPE": "tokyo_station_faces.json", "POI-TOKYO-TOWER-PROTOTYPE": "tokyo_tower_faces.json", "POI-YOKOHAMA-LANDMARK-TOWER-PROTOTYPE": "yokohama_landmark_tower_faces.json", "POI-YOKOHAMA-MARINE-TOWER-PROTOTYPE": "yokohama_marine_tower_faces.json"}, "structure_faces_base": "/share-assets/plateau/", "sun_semi_diameter_deg": 0.2665, "terrain": {"azimuth_count_max": 241, "azimuth_count_min": 61, "azimuth_step_deg": 0.08, "distance_step_far_m": 300, "distance_step_near_m": 150, "elevation_tile_id": "dem_png", "far_zoom": 12, "far_zoom_wide": 11, "fov_margin": 1.1, "max_half_fov_deg": 60.0, "maximum_range_m": 120000, "minimum_range_m": 1000, "near_range_m": 15000, "near_zoom": 13, "range_beyond_target_m": 10000, "target_massif_radius_m": 22000, "target_side_m": 6000, "wide_fov_deg": 40.0}}, "wire_keys": ["v", "g", "ox", "oy", "oz", "oh", "td", "tz", "pi", "ti", "rx", "ry", "rz", "ca", "ce", "ta", "te", "sd", "sc", "sa", "fl", "pl", "rk"]};
 const CODES = SPEC.codes;
 const VIEWER = SPEC.viewer;
 
@@ -485,7 +507,46 @@ async function decodeFragment(fragment) {
   }
   if (version === 1) return fromWireDict(wire);
   if (version === SPEC.v2.version) return fromWireDictV2(wire);
+  if (version === SPEC.view.version) return fromWireDictView(wire);
   fail(CODES.UNSUPPORTED_VERSION, "この共有データは、このページが対応していない形式です。");
+}
+
+/* ---- 構図つきの「スマホで見る」（2026-11-08、v4、Python qr_share_view.from_wire_dict と同じ順・同じ code）-------------
+   v1 の 23 key ＋ p {a: 見る方位, e: 見る仰角, k: レンズの種類}。23 key は v1 の decoder（fromWireDict）そのもので検査する。
+   返す plan は v1 と同じ 23 項目（share_format_version は 1）に、構図 plan.view と wire の版 plan.wire_version を足したもの。 */
+function viewNumber(value, minimum, maximum, exclusive) {
+  if (typeof value === "boolean" || !isPlainNumber(value)) fail(CODES.INVALID_TYPE, "共有データの数値が不正です。");
+  if (value < minimum || (exclusive ? value >= maximum : value > maximum)) fail(CODES.INVALID_RANGE, "共有データの値が範囲外です。");
+  return value;
+}
+function fromWireDictView(wire) {
+  const VIEWSPEC = SPEC.view;
+  if (!Object.prototype.hasOwnProperty.call(wire, VIEWSPEC.key)) fail(CODES.INVALID_SCHEMA, "共有データの項目が足りません。");
+  const inner = {};
+  for (const key of Object.keys(wire)) {
+    if (key === VIEWSPEC.key) continue;
+    Object.defineProperty(inner, key, {value: wire[key], enumerable: true, writable: true, configurable: true});
+  }
+  inner.v = 1;
+  const plan = fromWireDict(inner);
+  const p = wire[VIEWSPEC.key];
+  if (p === null || typeof p !== "object" || Array.isArray(p)) fail(CODES.INVALID_SCHEMA, "共有データの形式が不正です。");
+  if (VIEWSPEC.fields.some((key) => !Object.prototype.hasOwnProperty.call(p, key))) fail(CODES.INVALID_SCHEMA, "共有データの項目が足りません。");
+  if (Object.keys(p).some((key) => !VIEWSPEC.fields.includes(key))) fail(CODES.INVALID_SCHEMA, "共有データに未知の項目があります。");
+  viewNumber(p.a, 0, 360, true);
+  viewNumber(p.e, -90, 90, false);
+  if (typeof p.k !== "string") fail(CODES.INVALID_TYPE, "共有データの文字列が不正です。");
+  if (!VIEWSPEC.lens_kinds.includes(p.k)) fail(CODES.INVALID_ENUM, "共有データの状態値が不正です。");
+  const focal = plan.focal_length_mm;
+  if (p.k === VIEWSPEC.lens_frame) {
+    if (focal === null) fail(CODES.INVALID_SCHEMA, "共有データの形式が不正です。");
+    if (focal < VIEWSPEC.focal_min_mm || focal > VIEWSPEC.focal_max_mm) fail(CODES.INVALID_RANGE, "共有データの値が範囲外です。");
+  } else if (focal !== null) {
+    fail(CODES.INVALID_SCHEMA, "共有データの形式が不正です。");
+  }
+  plan.view = {view_azimuth_deg: p.a, view_elevation_deg: p.e, lens: p.k};
+  plan.wire_version = VIEWSPEC.version;
+  return plan;
 }
 
 /* ---- SharePlan v2（2026-09-30、HD-PLANNERSHAREV2-030 / -031、AI-15989）-------------------------
@@ -716,26 +777,50 @@ function signedAzimuthDifferenceDeg(valueDeg, referenceDeg) {
    worldRayToFrame と同じ式。sensor は Viewer の表示定数（36×24 横位置）。
    focal_length_mm が無い／正でない場合は太陽が収まる scale を自動で選ぶ（auto）。
    地形・遮蔽・大気・実レンズの画角は扱わない（schematic）。 */
-function compositionModel(plan) {
-  const ta = plan.target_azimuth_deg, te = plan.target_elevation_angle_deg;
-  const ca = plan.celestial_azimuth_deg, ce = plan.celestial_altitude_deg;
-  const forward = rayFromAzAlt(ta, te);
-  const right = [Math.cos(ta * DEG), -Math.sin(ta * DEG), 0];
+/* 2026-11-08（構図つきの v4）: camera の向き。v4 は共有元の Preview の枠の中心（plan.view）、v1 は従来どおりターゲット。 */
+function cameraAim(plan) {
+  return plan.view
+    ? {azimuth_deg: plan.view.view_azimuth_deg, elevation_deg: plan.view.view_elevation_deg, from_view: true}
+    : {azimuth_deg: plan.target_azimuth_deg, elevation_deg: plan.target_elevation_angle_deg, from_view: false};
+}
+function cameraBasis(aim) {
+  const forward = rayFromAzAlt(aim.azimuth_deg, aim.elevation_deg);
+  const right = [Math.cos(aim.azimuth_deg * DEG), -Math.sin(aim.azimuth_deg * DEG), 0];
   const up = [right[1] * forward[2] - right[2] * forward[1],
               right[2] * forward[0] - right[0] * forward[2],
               right[0] * forward[1] - right[1] * forward[0]];
+  return {forward: forward, right: right, up: up};
+}
+function compositionModel(plan) {
+  const ta = plan.target_azimuth_deg, te = plan.target_elevation_angle_deg;
+  const ca = plan.celestial_azimuth_deg, ce = plan.celestial_altitude_deg;
+  const aim = cameraAim(plan);
+  const {forward, right, up} = cameraBasis(aim);
   const sunRay = rayFromAzAlt(ca, ce);
   const depth = dot3(sunRay, forward);
   const behind = depth <= 1e-9;
   const x = behind ? null : dot3(sunRay, right) / depth;   /* tangent-plane 座標（右が正） */
   const y = behind ? null : dot3(sunRay, up) / depth;      /* tangent-plane 座標（上が正） */
-  const horizonY = -Math.tan(te * DEG);                    /* 高度 0 の線（roll 0 なので水平） */
+  const horizonY = -Math.tan(aim.elevation_deg * DEG);     /* 高度 0 の線（roll 0 なので水平） */
+  /* ターゲット: v1 は枠の中心。v4 は枠の向きから射影した位置（枠の外・後ろもありうる） */
+  const targetRay = rayFromAzAlt(ta, te);
+  const targetDepth = aim.from_view ? dot3(targetRay, forward) : 1;
+  const targetBehind = targetDepth <= 1e-9;
+  const tx = aim.from_view ? (targetBehind ? null : dot3(targetRay, right) / targetDepth) : 0;
+  const ty = aim.from_view ? (targetBehind ? null : dot3(targetRay, up) / targetDepth) : 0;
   const sw = VIEWER.sensor_width_mm, sh = VIEWER.sensor_height_mm;
   const focal = plan.focal_length_mm;
   const hasFocal = isPlainNumber(focal) && focal > 0;
   let tanHalfH, tanHalfV, mode;
   if (hasFocal) {
     tanHalfH = sw / (2 * focal); tanHalfV = sh / (2 * focal); mode = "focal";
+  } else if (aim.from_view) {
+    /* v4 の「無指定」（Planner の Frame なし）: 枠の向きのまま、太陽とターゲットが余白つきで収まる scale（360° はここへ来ない） */
+    const xs = [behind ? 0 : Math.abs(x), targetBehind ? 0 : Math.abs(tx)];
+    const ys = [behind ? 0 : Math.abs(y), targetBehind ? 0 : Math.abs(ty)];
+    tanHalfH = Math.min(Math.tan(VIEWER.terrain.max_half_fov_deg * DEG),
+                        Math.max(Math.max(...xs) / 0.6, (Math.max(...ys) / 0.6) * (sw / sh), 0.07));
+    tanHalfV = tanHalfH * sh / sw; mode = "auto";
   } else {
     const ax = behind ? 0 : Math.abs(x), ay = behind ? 0 : Math.abs(y);
     /* 太陽が余白つきで収まる scale。水平線は近い（仰角が小さい）ときだけ枠内へ入れる。
@@ -752,12 +837,19 @@ function compositionModel(plan) {
   const inFrame = !behind && u >= 0 && u <= 1 && v >= 0 && v <= 1;
   const sunRadiusU = 0.5 * Math.tan(VIEWER.sun_semi_diameter_deg * DEG) / tanHalfH;
   const hv = 0.5 - 0.5 * horizonY / tanHalfV;
+  const targetU = targetBehind ? null : 0.5 + 0.5 * tx / tanHalfH;
+  const targetV = targetBehind ? null : 0.5 - 0.5 * ty / tanHalfV;
   return {
     mode: mode,
     focal_length_mm: hasFocal ? focal : null,
     fov_horizontal_deg: 2 * Math.atan(tanHalfH) / DEG,
     fov_vertical_deg: 2 * Math.atan(tanHalfV) / DEG,
-    target: {u: 0.5, v: 0.5, azimuth_deg: ta, elevation_deg: te},
+    camera: {azimuth_deg: aim.azimuth_deg, elevation_deg: aim.elevation_deg, from_view: aim.from_view},
+    /* v1 の target は従来の形のまま。v4 だけ枠の後ろ・枠の外を足す */
+    target: aim.from_view
+      ? {u: targetU, v: targetV, azimuth_deg: ta, elevation_deg: te, behind: targetBehind,
+         in_frame: !targetBehind && targetU >= 0 && targetU <= 1 && targetV >= 0 && targetV <= 1}
+      : {u: targetU, v: targetV, azimuth_deg: ta, elevation_deg: te},
     sun: {u: u, v: v, in_frame: inFrame, behind: behind, radius_u: sunRadiusU,
           azimuth_difference_deg: signedAzimuthDifferenceDeg(ca, ta),
           altitude_difference_deg: ce - te},
@@ -1116,6 +1208,346 @@ let lastTerrain = null;
   global.PlateauBuildingSilhouette = Object.freeze({ buildEnvelope, bearingDeg, surfaceDistanceM });
 })(globalThis);
 
+/* 星の軌跡の 360° Preview の計算（2026-10-30、HD-PLANNERSHAREVIEWERSTARTRAILS-001）: Planner の星の軌跡と同じ関数
+   （軌跡ガイド 96 点・実在星 47、歳差は開始時刻で 1 回、恒星時で回す、屈折なし）。共有された値（緯度・経度・開始時刻・
+   撮影時間・表示）だけを使う。地形・月・太陽は計算しない。描く長さは 1 恒星日まで。 */
+(function exposeCompareBright360GuideGeometry(root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  root.CompareBright360GuideGeometry = api;
+})(typeof globalThis === "object" ? globalThis : this, function createApi() {
+  "use strict";
+
+  const DEG = Math.PI / 180;
+  const GOLDEN_ANGLE_DEG = 180 * (3 - Math.sqrt(5));
+  const SIDEREAL_RATE_DEG_PER_DAY = 360.98564736629;
+  const MINUTES_PER_DAY = 1440;
+  const J2000_JD = 2451545.0;
+  const UNIX_EPOCH_JD = 2440587.5;
+  const DENSITIES = Object.freeze([48, 72, 96]);
+  const FORMAL_DENSITY = 96;
+  const TT_MINUS_UTC_SECONDS = 69.184;
+  const ARCSEC = DEG / 3600;
+
+  function assertFinite(value, name) {
+    if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`${name} must be a finite number`);
+  }
+
+  function mod360(x) {
+    return ((x % 360) + 360) % 360;
+  }
+
+  function round6(x) {
+    return Number(x.toFixed(6));
+  }
+
+  function fibonacciPoints(n) {
+    if (!Number.isInteger(n) || n < 1) throw new RangeError("n must be a positive integer");
+    const points = [];
+    for (let i = 0; i < n; i += 1) {
+      const z = 1 - (2 * i + 1) / n;
+      points.push([(i * GOLDEN_ANGLE_DEG) % 360, Math.asin(z) / DEG]);
+    }
+    return points;
+  }
+
+  function datasetPoints(n) {
+    return fibonacciPoints(n).map(([ra, dec], i) => {
+      const raHours = Number((ra / 15).toFixed(4));
+      return { id: `guide_${n}_${String(i + 1).padStart(3, "0")}`, raHours, raDeg: raHours * 15, decDeg: Number(dec.toFixed(4)) };
+    });
+  }
+
+  function unitVector(raDeg, decDeg) {
+    assertFinite(raDeg, "raDeg");
+    assertFinite(decDeg, "decDeg");
+    const ra = raDeg * DEG;
+    const dec = decDeg * DEG;
+    return [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)];
+  }
+
+  function julianDate(ms) {
+    assertFinite(ms, "ms");
+    return ms / 86400000 + UNIX_EPOCH_JD;
+  }
+
+  function gmstDeg(jdUt) {
+    assertFinite(jdUt, "jdUt");
+    const d = jdUt - J2000_JD;
+    const t = d / 36525;
+    return mod360(280.46061837 + SIDEREAL_RATE_DEG_PER_DAY * d + 0.000387933 * t * t - (t * t * t) / 38710000);
+  }
+
+  function trueTheta0Deg(ms, longitudeDeg) {
+    assertFinite(longitudeDeg, "longitudeDeg");
+    return mod360(gmstDeg(julianDate(ms)) + longitudeDeg);
+  }
+
+  function thetaAt(theta0Deg, offsetMinutes, rateDegPerDay = SIDEREAL_RATE_DEG_PER_DAY) {
+    return theta0Deg + rateDegPerDay * (offsetMinutes / MINUTES_PER_DAY);
+  }
+
+  function altAzFromVector(v, latitudeDeg, thetaDeg) {
+    const th = thetaDeg * DEG;
+    const ph = latitudeDeg * DEG;
+    const ct = Math.cos(th); const st = Math.sin(th);
+    const cp = Math.cos(ph); const sp = Math.sin(ph);
+    const xh = v[0] * ct + v[1] * st;
+    const yh = v[0] * st - v[1] * ct;
+    const east = -yh;
+    const north = cp * v[2] - sp * xh;
+    const up = sp * v[2] + cp * xh;
+    return {
+      azimuthDeg: mod360(Math.atan2(east, north) / DEG),
+      altitudeDeg: Math.atan2(up, Math.hypot(east, north)) / DEG,
+    };
+  }
+
+  function altAz(raDeg, decDeg, latitudeDeg, thetaDeg) {
+    return altAzFromVector(unitVector(raDeg, decDeg), latitudeDeg, thetaDeg);
+  }
+
+  function offsetsFor(durationMinutes, stepMinutes) {
+    const offsets = [];
+    for (let m = 0; m <= durationMinutes; m += stepMinutes) offsets.push(m);
+    if (offsets[offsets.length - 1] !== durationMinutes) offsets.push(durationMinutes);
+    return offsets;
+  }
+
+  function julianDateTt(ms) {
+    return julianDate(ms) + TT_MINUS_UTC_SECONDS / 86400;
+  }
+
+  function matVec(m, v) {
+    return [
+      m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
+      m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
+      m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
+    ];
+  }
+
+  function matMul(a, b) {
+    return [0, 1, 2].map((i) => [0, 1, 2].map((j) => a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j]));
+  }
+
+  function rz(a) {
+    const c = Math.cos(a); const s = Math.sin(a);
+    return [[c, s, 0], [-s, c, 0], [0, 0, 1]];
+  }
+
+  function ry(a) {
+    const c = Math.cos(a); const s = Math.sin(a);
+    return [[c, 0, -s], [0, 1, 0], [s, 0, c]];
+  }
+
+  function precessionMatrixIau1976(jdTt) {
+    assertFinite(jdTt, "jdTt");
+    const t = (jdTt - J2000_JD) / 36525;
+    const zeta = (2306.2181 * t + 0.30188 * t * t + 0.017998 * t ** 3) * ARCSEC;
+    const z = (2306.2181 * t + 1.09468 * t * t + 0.018203 * t ** 3) * ARCSEC;
+    const theta = (2004.3109 * t - 0.42665 * t * t - 0.041833 * t ** 3) * ARCSEC;
+    return matMul(matMul(rz(-z), ry(theta)), rz(-zeta));
+  }
+
+  function guideSamples(options) {
+    const {
+      points, latitudeDeg, theta0Deg, durationMinutes, stepMinutes = 1,
+      rateDegPerDay = SIDEREAL_RATE_DEG_PER_DAY, rounded = true, precession = null,
+    } = options || {};
+    if (!Array.isArray(points)) throw new TypeError("points must be an array");
+    assertFinite(latitudeDeg, "latitudeDeg");
+    if (latitudeDeg < -90 || latitudeDeg > 90) throw new RangeError("latitudeDeg must be within [-90, 90]");
+    assertFinite(theta0Deg, "theta0Deg");
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 0) throw new RangeError("durationMinutes must be a non-negative integer");
+    if (!Number.isInteger(stepMinutes) || stepMinutes < 1) throw new RangeError("stepMinutes must be a positive integer");
+    const offsets = offsetsFor(durationMinutes, stepMinutes);
+    const thetas = offsets.map((m) => thetaAt(theta0Deg, m, rateDegPerDay));
+    return points.map((point) => {
+      const raw = unitVector(point.raDeg, point.decDeg);
+      const v = precession ? matVec(precession, raw) : raw;   // U7-G: 歳差（正式経路）
+      return {
+        id: point.id,
+        samples: offsets.map((offsetMinutes, k) => {
+          const { azimuthDeg, altitudeDeg } = altAzFromVector(v, latitudeDeg, thetas[k]);
+          return rounded
+            ? { offsetMinutes, azimuthDeg: round6(mod360(azimuthDeg)), altitudeDeg: round6(altitudeDeg) }
+            : { offsetMinutes, azimuthDeg, altitudeDeg };
+        }),
+      };
+    });
+  }
+
+  function formalGuideSamples(options) {
+    const { latitudeDeg, longitudeDeg, startMs, durationMinutes, stepMinutes = 1, rounded = true } = options || {};
+    assertFinite(longitudeDeg, "longitudeDeg");
+    assertFinite(startMs, "startMs");
+    const jdTt = julianDateTt(startMs);
+    const theta0Deg = trueTheta0Deg(startMs, longitudeDeg);
+    const points = guideSamples({
+      points: datasetPoints(FORMAL_DENSITY), latitudeDeg, theta0Deg, durationMinutes, stepMinutes, rounded,
+      precession: precessionMatrixIau1976(jdTt),
+    });
+    return { density: FORMAL_DENSITY, theta0Deg, jdTt, points };
+  }
+
+  function guideTrails(options) {
+    const { density, startMs, ...rest } = options || {};
+    if (!DENSITIES.includes(density)) throw new RangeError("density must be 48, 72 or 96");
+    assertFinite(startMs, "startMs");
+    return guideSamples({ ...rest, points: datasetPoints(density) }).map(({ id, samples }) => ({
+      id: `guide.${id}`, starId: id, kind: "star", showLabel: false, guide: true,
+      label: `G${density}-${id.split("_").pop()}`,
+      samples: samples.map((s) => ({
+        t: new Date(startMs + s.offsetMinutes * 60000).toISOString(), azimuthDeg: s.azimuthDeg, altitudeDeg: s.altitudeDeg,
+      })),
+    }));
+  }
+
+  return Object.freeze({
+    GOLDEN_ANGLE_DEG, SIDEREAL_RATE_DEG_PER_DAY, DENSITIES, FORMAL_DENSITY, TT_MINUS_UTC_SECONDS,
+    fibonacciPoints, datasetPoints, unitVector, julianDate, julianDateTt, gmstDeg, trueTheta0Deg, thetaAt,
+    altAzFromVector, altAz, guideSamples, guideTrails, precessionMatrixIau1976, formalGuideSamples,
+  });
+});
+
+const StarTrailGeometry = globalThis.CompareBright360GuideGeometry;
+function starTrailsModel(plan, options) {
+  if (!plan || plan.plan_genre !== "star_trails") return null;
+  /* rounded（既定 true）: Planner と同じ 6 桁の丸め。描画は false（同じ式・同じ点で丸めだけ省く。差は 5e-7° 以下、
+     スマートフォンでの計算時間を約 1/3 にする。U2、HD-PLANNERSHAREVIEWERSTARTRAILS-003） */
+  const rounded = !(options && options.rounded === false);
+  const w = plan.wire;
+  const startMs = v2Datetime(w.t.d);
+  const durationMinutes = w.b.d;
+  const drawnMinutes = Math.min(durationMinutes, VIEWER.star_trails_max_draw_minutes);
+  const points = w.b.m === "real"
+    ? VIEWER.star_trails_real_stars.map(([id, raDeg, decDeg]) => ({id: id, raDeg: raDeg, decDeg: decDeg}))
+    : StarTrailGeometry.datasetPoints(StarTrailGeometry.FORMAL_DENSITY);
+  const trails = StarTrailGeometry.guideSamples({
+    points: points, latitudeDeg: w.o.x, theta0Deg: StarTrailGeometry.trueTheta0Deg(startMs, w.o.y),
+    durationMinutes: drawnMinutes, stepMinutes: 1, rounded: rounded,
+    precession: StarTrailGeometry.precessionMatrixIau1976(StarTrailGeometry.julianDateTt(startMs)),
+  });
+  return {mode: w.b.m, startMs: startMs, durationMinutes: durationMinutes, drawnMinutes: drawnMinutes,
+          limited: durationMinutes > drawnMinutes, rounded: rounded, trails: trails};
+}
+/* 星の軌跡の 360° Preview の描画（2026-10-30、HD-PLANNERSHAREVIEWERSTARTRAILS-003）: Viewer 専用の軽い canvas 描画。
+   Planner と同じ投影（方位 → 横、高度 −10°〜90° → 縦、中央 = 見る方向）。1 分刻みの全点を間引かずに描く。
+   地形・月・太陽・星の名前は描かない。高度 0° より下は淡い破線（幾何学的な地平線。見え方は保証しない）。 */
+const ST_ALT_MIN = -10, ST_ALT_MAX = 90;
+let lastStarTrails = null;
+function starTrailsNotes(model) {
+  const notes = ["撮影予測イメージです。実際の写真ではありません。地形による遮蔽は反映していません。",
+                 "破線は高度0°（幾何学的な地平線）より下を通る部分です。実際の見え方を保証するものではありません。",
+                 model.mode === "real" ? "白い線は代表的な明るい星（" + model.trails.length + "個）の軌跡です。"
+                                       : "白い線は星の流れの目安（軌跡ガイド）です。"];
+  if (model.limited) notes.push("撮影時間が24時間を超えるため、1恒星日（23時間56分）分だけを描いています。");
+  const years = VIEWER.star_trails_verified_years;
+  const first = new Date(model.startMs).getUTCFullYear();
+  const last = new Date(model.startMs + model.drawnMinutes * 60000).getUTCFullYear();
+  const outside = first < years[0] || last > years[1];
+  if (outside) notes.push("この日時は、星の位置の精度を確かめた範囲（" + years[0] + "〜" + years[1]
+                          + "年）の外です。星の位置が0.01°より大きくずれることがあります。");
+  return {notes: notes, outside: outside};
+}
+function renderStarTrails(plan) {
+  const section = $("star-trails"), scroll = $("star-trails-scroll"), canvas = $("star-trails-canvas");
+  const t0 = performance.now();
+  let model = null;
+  try { model = starTrailsModel(plan, {rounded: false}); } catch (error) { model = null; }
+  if (model === null) { section.hidden = true; lastStarTrails = null; return null; }
+  const t1 = performance.now();
+  section.hidden = false;                                  /* 幅を測るために先に出す */
+  const width = Math.max(720, scroll.clientWidth || 0), height = Math.round(width * 100 / 360);   /* 縦横とも 1° = 同じ px */
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  canvas.style.height = height + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const center = plan.wire.p.a, perDeg = width / 360;
+  const x = (az) => ((((az - center + 180) % 360) + 360) % 360) * perDeg;
+  const y = (alt) => (ST_ALT_MAX - alt) * height / (ST_ALT_MAX - ST_ALT_MIN);
+  ctx.fillStyle = "#0d1626";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#1a2130";                               /* 高度 0° より下（地形ではない） */
+  ctx.fillRect(0, y(0), width, height - y(0));
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(160,180,210,.28)";
+  ctx.beginPath();
+  for (const alt of [30, 60]) { ctx.moveTo(0, y(alt)); ctx.lineTo(width, y(alt)); }
+  for (let az = 0; az < 360; az += 45) { ctx.moveTo(x(az), 0); ctx.lineTo(x(az), height); }
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(200,215,235,.7)";
+  ctx.beginPath(); ctx.moveTo(0, y(0)); ctx.lineTo(width, y(0)); ctx.stroke();
+  const above = new Path2D(), below = new Path2D();
+  let points = 0;
+  for (const trail of model.trails) {
+    const s = trail.samples;
+    let pen = null;                                         /* いま線を引いている path（above / below / null） */
+    for (let k = 0; k < s.length; k += 1) {
+      points += 1;
+      const az = s[k].azimuthDeg, alt = s[k].altitudeDeg;
+      if (k === 0) continue;
+      const pa = s[k - 1].azimuthDeg, pal = s[k - 1].altitudeDeg;
+      const x0 = x(pa), x1 = x(az);
+      if (Math.abs(x1 - x0) > width / 2) { pen = null; continue; }   /* 360° の切れ目・天頂の近くは線をつながない */
+      const parts = (pal >= 0) === (alt >= 0) ? [[x0, y(pal), x1, y(alt), alt >= 0]]
+        : (() => { const f = pal / (pal - alt), xm = x0 + (x1 - x0) * f;
+                   return [[x0, y(pal), xm, y(0), pal >= 0], [xm, y(0), x1, y(alt), alt >= 0]]; })();
+      for (const [ax, ay, bx, by, up] of parts) {
+        const path = up ? above : below;
+        if (pen !== path) { path.moveTo(ax, ay); pen = path; }
+        path.lineTo(bx, by);
+      }
+    }
+  }
+  ctx.strokeStyle = "rgba(200,212,235,.38)";
+  ctx.setLineDash([3, 3]);
+  ctx.stroke(below);
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "rgba(255,255,255,.88)";
+  ctx.stroke(above);
+  for (const trail of model.trails) {                      /* 始点 ○・終点 ● */
+    const s = trail.samples, a = s[0], b = s[s.length - 1];
+    ctx.beginPath(); ctx.arc(x(a.azimuthDeg), y(a.altitudeDeg), 1.8, 0, 2 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x(b.azimuthDeg), y(b.altitudeDeg), 1.8, 0, 2 * Math.PI);
+    ctx.fillStyle = "rgba(255,255,255,.88)"; ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(240,165,0,.9)";                  /* 見る方向（中央） */
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(width / 2, 0); ctx.lineTo(width / 2, height); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = "12px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(225,232,245,.92)";
+  for (let az = 0; az < 360; az += 45) {
+    const px = x(az);
+    if (Math.abs(px - width / 2) > 24) ctx.fillText(compassName(az), Math.min(Math.max(px, 14), width - 14), height - 4);
+  }
+  ctx.fillStyle = "#f0a500";
+  ctx.fillText("見る方向 " + compassName(Math.round(center) % 360), width / 2, 14);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "rgba(225,232,245,.8)";
+  ctx.font = "11px sans-serif";
+  for (const alt of [0, 30, 60]) ctx.fillText(alt + "°", 3, y(alt) - 3);
+  const {notes, outside} = starTrailsNotes(model);
+  const caption = $("star-trails-caption");
+  while (caption.firstChild) caption.removeChild(caption.firstChild);
+  for (const note of notes) {
+    const line = document.createElement("span");
+    line.textContent = note;
+    caption.appendChild(line);
+  }
+  canvas.setAttribute("aria-label", "星の軌跡の360°のイメージ。中央が見る方向（" + compassName(Math.round(center) % 360)
+                      + "）。" + notes[0]);
+  scroll.scrollLeft = Math.max(0, (canvas.clientWidth - scroll.clientWidth) / 2);   /* 見る方向を真ん中に */
+  const t2 = performance.now();
+  lastStarTrails = {mode: model.mode, drawnMinutes: model.drawnMinutes, limited: model.limited, outsideVerified: outside,
+                    trails: model.trails.length, points: points, width: width, height: height,
+                    computeMs: t1 - t0, drawMs: t2 - t1, totalMs: t2 - t0};
+  return lastStarTrails;
+}
 let lastStructure = null;
 const structureFacesCache = new Map();             /* file 名 → Promise<faces | null>（被写体ごとに 1 回だけ読む） */
 function structureFacesFor(file) {
@@ -1171,8 +1603,10 @@ async function terrainModel(plan, generation) {
   const tlat = plan.resolved_target_latitude_deg, tlon = plan.resolved_target_longitude_deg;
   const skyline = [], fujiSkyline = [], surroundingSkyline = [];
   let samples = 0, sea = 0;
+  /* 2026-11-08: 方位の範囲は枠の向きの周り（v4 は共有元の枠の中心、v1 は従来どおりターゲット） */
+  const centerAzimuth = comp.camera.azimuth_deg;
   for (let i = 0; i < count; i += 1) {
-    const azimuth = plan.target_azimuth_deg - halfFov + 2 * halfFov * i / (count - 1);
+    const azimuth = centerAzimuth - halfFov + 2 * halfFov * i / (count - 1);
     let maxAlt = -90, maxFuji = null, maxSurrounding = null;
     const rayRange = PreviewTerrainRule.rayRangeM(azimuth, range, farWindow);
     /* 近景の尾根の読み直し（2026-10-18、AI-19020）: 粗い刻みの後で、Planner と同じ nearRefineDistances の距離を読み足す */
@@ -1223,12 +1657,8 @@ async function terrainModel(plan, generation) {
 
 /* 被写体を光軸に置く camera（compositionModel と同じ基底）へ (方位, 仰角) を射影 */
 function frameProject(plan, model, azDeg, altDeg) {
-  const ta = plan.target_azimuth_deg, te = plan.target_elevation_angle_deg;
-  const forward = rayFromAzAlt(ta, te);
-  const right = [Math.cos(ta * DEG), -Math.sin(ta * DEG), 0];
-  const up = [right[1] * forward[2] - right[2] * forward[1],
-              right[2] * forward[0] - right[0] * forward[2],
-              right[0] * forward[1] - right[1] * forward[0]];
+  /* 2026-11-08: v4 は共有元の枠の向き（cameraAim）。v1 は従来どおりターゲット（同じ式・同じ値） */
+  const {forward, right, up} = cameraBasis(cameraAim(plan));
   const ray = rayFromAzAlt(azDeg, altDeg);
   const depth = dot3(ray, forward);
   if (depth <= 1e-9) return null;
@@ -1244,7 +1674,10 @@ window.SidekickShareViewer = {
   googleMapsUrl: googleMapsUrl, tileMapModel: tileMapModel, terrainModel: terrainModel, subjectName: subjectName,
   frameProject: frameProject, lastTerrain: () => lastTerrain,
   structureModel: structureModel, lastStructure: () => lastStructure,
-  mapState: () => mapState,
+  mapState: () => mapState, starTrailsModel: starTrailsModel,
+  renderStarTrails: renderStarTrails, lastStarTrails: () => lastStarTrails,
+  cameraAim: cameraAim,                                        /* 2026-11-08（v4 の構図） */
+  lastPanorama: () => lastPanorama,                            /* 2026-11-08（v4 の 360° の稜線） */
 };
 
 /* ---- 表示 ---------------------------------------------------------------- */
@@ -1304,6 +1737,33 @@ function renderWhen(plan) {
   $("when").hidden = false;
 }
 
+/* 2026-11-08（v4）: 構図の行。レンズは種類で書き分ける（360° を「360 mm」と書かない）。値は丸めない（受信値のまま）。 */
+function viewLensText(plan) {
+  const lens = plan.view.lens;
+  if (lens === SPEC.view.lens_frame) return displayValue(plan.focal_length_mm) + " mm";
+  return lens === SPEC.view.lens_full_360 ? "360°（全周）" : "無指定（Frameなし）";
+}
+function viewSummaryRows(plan) {
+  return [
+    [plan.view.lens === SPEC.view.lens_frame ? "焦点距離" : "レンズ", viewLensText(plan)],
+    ["向き", "方位 " + displayValue(plan.view.view_azimuth_deg) + "°（" + compassName(plan.view.view_azimuth_deg)
+             + "）・仰角 " + displayValue(plan.view.view_elevation_deg) + "°"],
+  ];
+}
+function appendRows(container, rows) {
+  for (const [label, value] of rows) {
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;                 /* textContent のみ */
+    container.append(dt, dd);
+  }
+}
+function viewDetailRows(plan) {
+  return [["見る方位 (°)", displayValue(plan.view.view_azimuth_deg)],
+          ["見る仰角 (°)", displayValue(plan.view.view_elevation_deg)],
+          ["レンズ", viewLensText(plan)]];
+}
 /* generic summary（HD-VIEWER-BETA1-04）。内部 enum を主表示に出さない。 */
 function renderSummary(plan) {
   const rows = [
@@ -1311,8 +1771,8 @@ function renderSummary(plan) {
     ["被写体", subjectName(plan)],
     ["撮影地点", "緯度 " + displayValue(plan.observer_latitude_deg)
                  + " / 経度 " + displayValue(plan.observer_longitude_deg)],
-    ["焦点距離", isPlainNumber(plan.focal_length_mm)
-                 ? displayValue(plan.focal_length_mm) + " mm" : "指定なし"],
+    ...(plan.view ? viewSummaryRows(plan) : [["焦点距離", isPlainNumber(plan.focal_length_mm)
+                 ? displayValue(plan.focal_length_mm) + " mm" : "指定なし"]]),
   ];
   const container = $("summary-fields");
   while (container.firstChild) container.removeChild(container.firstChild);
@@ -1406,9 +1866,14 @@ function renderComposition(plan, terrain, structure) {
                                     model.horizon.in_frame ? fmt1(model.horizon.v * H) : undefined);
   }
   /* Target: frame 中心。稜線が無いときは頂点から下へ延びる schematic silhouette、
-     稜線があるときは実地形に任せて位置 marker だけ */
-  const tx = model.target.u * W, ty = model.target.v * H;
-  if (!terrainReady && !structureReady) {
+     稜線があるときは実地形に任せて位置 marker だけ。
+     2026-11-08（v4）: 共有元の枠の向きで描くので、ターゲットは中心とは限らない。枠の外・後ろなら印を描かず文で示す */
+  const targetShown = !model.target.behind && model.target.in_frame !== false;   /* v1 は常に中心 */
+  const tx = targetShown ? model.target.u * W : null, ty = targetShown ? model.target.v * H : null;
+  if (!targetShown) {
+    svg.appendChild(svgEl("text", {x: W / 2, y: H - 22, "text-anchor": "middle", class: "cp-text sub"},
+                          "被写体はこの枠の外です"));
+  } else if (!terrainReady && !structureReady) {
     const baseY = model.horizon.in_frame ? Math.max(model.horizon.v * H, ty + 8) : H - 1;
     const halfWidth = Math.min(36, Math.max(10, (baseY - ty) * 0.6));
     svg.appendChild(svgEl("polygon", {
@@ -1417,7 +1882,7 @@ function renderComposition(plan, terrain, structure) {
   } else {
     svg.appendChild(svgEl("line", {x1: tx, y1: ty + 4, x2: tx, y2: ty + 16, class: "cp-target-line"}));
   }
-  svg.appendChild(svgEl("circle", {cx: tx, cy: ty, r: 2.5, class: "cp-target"}));
+  if (targetShown) svg.appendChild(svgEl("circle", {cx: tx, cy: ty, r: 2.5, class: "cp-target"}));
   /* 被写体名は枠の左上（太陽・水平線・下端の注記と重ならない位置） */
   const label = subjectName(plan);
   svg.appendChild(svgEl("text", {x: 6, y: 15, class: "cp-text"}, "被写体: " + label));
@@ -1440,7 +1905,8 @@ function renderComposition(plan, terrain, structure) {
                           sunName + "は視野の反対側にあります"));
   }
   /* 画角・方位の目安（frame 下端） */
-  const fovText = (model.mode === "focal" ? displayValue(model.focal_length_mm) + " mm" : "自動")
+  const fovText = (model.mode === "focal" ? displayValue(model.focal_length_mm) + " mm"
+                   : model.camera.from_view ? "レンズ無指定" : "自動")
     + "・画角 横 " + fmt1(model.fov_horizontal_deg) + "°";
   svg.appendChild(svgEl("text", {x: W - 6, y: H - 6, "text-anchor": "end", class: "cp-text sub"}, fovText));
   replaceFigure($("composition-figure"), svg);
@@ -1453,10 +1919,16 @@ function renderComposition(plan, terrain, structure) {
       : "構図イメージです。稜線は国土地理院の標高タイルから表示用に描いたもので、共有された計画値（撮影地点・日時・被写体の方位と仰角）は変更していません。地形だけを描いており、建物・塔などの構造物の形は含まれていません。実際のレンズの画角・大気の影響は反映していません。")
     : (terrain ? "構図イメージです。地形（稜線）を取得できませんでした。地形による遮蔽や実際のレンズの画角は反映していません。"
                : "構図イメージです。地形（稜線）を読み込んでいます…");
-  $("composition-caption").textContent =
-    "被写体を中心に置いたときの " + sunName + " のおおよその位置（被写体から 横 "
+  const relative = "（被写体から 横 "
     + fmt1(Math.abs(dAz)) + "°" + (dAz === 0 ? "" : side) + " / 縦 " + fmt1(Math.abs(dAlt)) + "°"
-    + (dAlt === 0 ? "" : vert) + "）。" + terrainNote
+    + (dAlt === 0 ? "" : vert) + "）。";
+  $("composition-caption").textContent =
+    (model.camera.from_view
+      /* v4: 共有元のプレビューと同じ向き・レンズ（丸めない値は「技術的な詳細」） */
+      ? "共有元のプレビューと同じ向き（方位 " + fmt1(model.camera.azimuth_deg) + "°・仰角 " + fmt1(model.camera.elevation_deg)
+        + "°）と" + (model.mode === "focal" ? "焦点距離 " + displayValue(model.focal_length_mm) + " mm" : "レンズ無指定（画角は自動）")
+        + "で描いた構図イメージです。" + sunName + " の位置" + relative
+      : "被写体を中心に置いたときの " + sunName + " のおおよその位置" + relative) + terrainNote
     /* I-4：地盤高が未確認のとき、見え方が参考であることを明確にする（構図の計算・計画値は変えない） */
     + (receivedIntegrity(plan) !== null ? VIEWER.composition_reference_note : "");
   $("composition").dataset.terrain = terrainReady ? "ready" : (terrain ? "unavailable" : "pending");
@@ -1479,6 +1951,232 @@ function renderComposition(plan, terrain, structure) {
     attr.appendChild(document.createTextNode(VIEWER.plateau_attribution_suffix));
   }
   attr.hidden = !(terrainReady || structureReady);
+}
+
+/* 2026-11-08（v4 の 360°）: 共有元のプレビューが 360°（全周）のとき。Human 判断 3.B（2026-11-08）「360°でも地形の稜線を描く。
+   Plannerの360°プレビューにできるだけ近い構図を再現したい」により、Planner の 360° プレビュー（view_preview_runtime.js の
+   LANDSCAPE_360・renderLandscape360Chrome）と同じ図の作りにした：横は方位 0°（左端・北）〜360°（右端・北）、縦は高度 −90°〜+90°、
+   格子 30°、地平線と東西南北、見る方向（緑の点線）、ターゲット方向（赤の破線）、共有された時刻の太陽 / 月。
+   稜線は 14mm・50mm と同じ地理院の標高タイルと同じ範囲の規則（preview_terrain_rule.js）で全周を読み、Planner の 360° と同じく
+   1 層の灰色で描く（富士山と周辺を分けない。建物の形も描かない）。太陽・月の 1 日の線は描かない（Viewer は暦の計算をしない）。
+   計画値は変えない。「360 mm」とは書かない。 */
+const PANORAMA = VIEWER.panorama, LAND360 = VIEWER.panorama.landscape_360;
+const PANORAMA_AZIMUTH_LABEL_DEG = 45;            /* 横の目盛の数字（Planner の 360° の図に出る 45° 間隔と同じ） */
+const PANORAMA_COMPASS = [[0, "北"], [90, "東"], [180, "南"], [270, "西"], [360, "北"]];
+function panoramaX(azimuthDeg) {                  /* 0..1。0 = 方位 0°（北、左端）、1 = 360°（北、右端） */
+  return azimuthDeg === 360 ? 1 : (((azimuthDeg % 360) + 360) % 360) / LAND360.horizontalDeg;
+}
+function panoramaY(altitudeDeg) {                 /* 0..1。0 = +90°（上端）、1 = −90°（下端） */
+  return (LAND360.altitudeHalfDeg - altitudeDeg) / (2 * LAND360.altitudeHalfDeg);
+}
+function panoramaModel(plan) {
+  const point = (az, alt) => ({u: panoramaX(az), v: panoramaY(alt), azimuth_deg: az, altitude_deg: alt});
+  return {view_azimuth_deg: plan.view.view_azimuth_deg, view_u: panoramaX(plan.view.view_azimuth_deg),
+          horizon_v: panoramaY(0), altitude_half_deg: LAND360.altitudeHalfDeg, grid_deg: LAND360.gridDeg,
+          target: point(plan.target_azimuth_deg, plan.target_elevation_angle_deg),
+          celestial: point(plan.celestial_azimuth_deg, plan.celestial_altitude_deg)};
+}
+window.SidekickShareViewer.panoramaModel = panoramaModel;     /* selftest は「表示」の前で切るので、定義の後で露出する */
+
+/* 全周の稜線。sample が多い（約 10 万）ので、読み終わった tile は待たずに読む（値は demElevation と同じ bilinear）。 */
+const demTileReady = new Map();                   /* key → data（null = 無い tile） */
+function countPanoramaTile(run, key, data) {
+  if (run.seen.has(key)) return;
+  run.seen.add(key);
+  if (data) run.loaded += 1; else run.failed += 1;
+}
+function panoramaPixelReady(px, py, zoom, run) {   /* undefined = tile をまだ読んでいない、null = 値なし */
+  const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+  const key = zoom + "/" + tx + "/" + ty;
+  if (!demTileReady.has(key)) return undefined;
+  const data = demTileReady.get(key);
+  countPanoramaTile(run, key, data);
+  const lx = ((px % TILE) + TILE) % TILE, ly = ((py % TILE) + TILE) % TILE;
+  return decodeElevation(data, 4 * (ly * TILE + lx));
+}
+function panoramaElevationReady(latDeg, lonDeg, zoom, run) {
+  const p = mercatorPixel(latDeg, lonDeg, zoom);
+  const x0 = Math.floor(p.x), y0 = Math.floor(p.y), fx = p.x - x0, fy = p.y - y0;
+  const v = [panoramaPixelReady(x0, y0, zoom, run), panoramaPixelReady(x0 + 1, y0, zoom, run),
+             panoramaPixelReady(x0, y0 + 1, zoom, run), panoramaPixelReady(x0 + 1, y0 + 1, zoom, run)];
+  if (v.some((e) => e === undefined)) return undefined;
+  if (v.some((e) => e === null)) return null;
+  return (v[0] * (1 - fx) + v[1] * fx) * (1 - fy) + (v[2] * (1 - fx) + v[3] * fx) * fy;
+}
+async function panoramaElevation(latDeg, lonDeg, zoom, run) {
+  const ready = panoramaElevationReady(latDeg, lonDeg, zoom, run);
+  if (ready !== undefined) return ready;
+  const p = mercatorPixel(latDeg, lonDeg, zoom);
+  const x0 = Math.floor(p.x), y0 = Math.floor(p.y), wanted = new Map();
+  for (const [px, py] of [[x0, y0], [x0 + 1, y0], [x0, y0 + 1], [x0 + 1, y0 + 1]]) {
+    const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+    wanted.set(zoom + "/" + tx + "/" + ty, [tx, ty]);
+  }
+  await Promise.all([...wanted].map(([key, xy]) => loadDemTile(zoom, xy[0], xy[1]).then((data) => { demTileReady.set(key, data); })));
+  return panoramaElevationReady(latDeg, lonDeg, zoom, run);
+}
+let lastPanorama = null;
+async function panoramaTerrainModel(plan, generation, onPartial) {
+  const T = VIEWER.terrain;
+  const step = PANORAMA.azimuth_step_deg;
+  const count = Math.round(LAND360.horizontalDeg / step);          /* 0°〜(360 − 刻み)°。360° は 0° と同じ光線 */
+  const lat0 = plan.observer_latitude_deg, lon0 = plan.observer_longitude_deg;
+  const observerElevation = plan.observer_ground_elevation_m + plan.observer_height_m;
+  const targetDistance = haversineM(lat0, lon0, plan.resolved_target_latitude_deg, plan.resolved_target_longitude_deg);
+  const range = PreviewTerrainRule.rangeM(targetDistance, T.minimum_range_m);
+  const farWindow = PreviewTerrainRule.farWindow(plan.target_azimuth_deg, targetDistance, range, step);
+  const nearestRange = PreviewTerrainRule.NEAR_REFINE.near_range_m;
+  const zoomAt = (d) => d <= nearestRange ? PANORAMA.nearest_zoom : d <= T.near_range_m ? PANORAMA.near_zoom : PANORAMA.far_zoom;
+  const R = VIEWER.earth_radius_m;
+  const run = {seen: new Set(), loaded: 0, failed: 0};
+  const altitudes = new Array(count).fill(null);
+  let samples = 0, sea = 0, done = 0;
+  /* 読む順：共有元の見る方向から左右へ交互に（読めた方位から描く） */
+  const first = Math.round(panoramaX(plan.view.view_azimuth_deg) * count) % count;
+  const order = [first];
+  for (let k = 1; order.length < count; k += 1) {
+    order.push((first + k) % count);
+    if (order.length < count) order.push((first - k + count) % count);
+  }
+  const result = (complete) => {
+    const skyline = [];
+    for (let i = 0; i <= count; i += 1) skyline.push({azimuth_deg: i * step, altitude_deg: altitudes[i % count]});
+    return {available: run.loaded > 0, complete: complete, skyline: skyline, azimuth_count: count, azimuth_step_deg: step,
+            rays_done: done, range_m: range, far_window: farWindow, observer_elevation_m: observerElevation,
+            samples: samples, sea_samples: sea, tiles_loaded: run.loaded, tiles_failed: run.failed};
+  };
+  for (const index of order) {
+    const azimuth = index * step;
+    let maxAlt = -90;
+    const sampleAt = async (d) => {
+      const point = destination(lat0, lon0, azimuth, d);
+      const zoom = zoomAt(d);
+      let e = panoramaElevationReady(point[0], point[1], zoom, run);
+      if (e === undefined) e = await panoramaElevation(point[0], point[1], zoom, run);
+      if (e === null) sea += 1;
+      const terrain = e === null ? 0 : e;
+      const drop = d * d / (2 * R);
+      const alt = Math.atan2(terrain - observerElevation - drop, d) / DEG;
+      if (alt > maxAlt) maxAlt = alt;
+      samples += 1;
+      return alt;
+    };
+    const rayRange = PreviewTerrainRule.rayRangeM(azimuth, range, farWindow);
+    const nearSamples = [];
+    for (let d = T.distance_step_near_m; d <= rayRange;
+         d += (d < T.near_range_m ? T.distance_step_near_m : PANORAMA.distance_step_far_m)) {
+      const alt = await sampleAt(d);
+      if (d <= nearestRange) nearSamples.push([d, alt]);
+    }
+    for (const d of PreviewTerrainRule.nearRefineDistances(nearSamples, T.distance_step_near_m)) await sampleAt(d);
+    altitudes[index] = maxAlt;
+    done += 1;
+    if (done % 8 === 0) {
+      await yieldToBrowser();
+      if (generation !== viewGeneration) return null;
+    }
+    if (onPartial && done < count && done % PANORAMA.redraw_every_rays === 0) onPartial(result(false));
+  }
+  return result(true);
+}
+function localClockText(plan) {
+  try {
+    return new Intl.DateTimeFormat("ja-JP", {timeZone: plan.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23"})
+      .format(new Date(plan.utc_datetime));
+  } catch (error) {
+    return plan.utc_datetime.slice(11, 16) + " UTC";
+  }
+}
+function renderComposition360(plan, terrain) {
+  const model = panoramaModel(plan);
+  const W = 360, H = 214, L = 30, Rm = 6, TOP = 16, B = 30;
+  const pw = W - L - Rm, ph = H - TOP - B;
+  const ax = (az) => L + panoramaX(az) * pw, ay = (alt) => TOP + panoramaY(alt) * ph;
+  const svg = svgEl("svg", {viewBox: "0 0 " + W + " " + H, role: "img",
+                            "aria-label": "360°（全周）の図: " + planTitle(plan)});
+  svg.appendChild(svgEl("rect", {x: L, y: TOP, width: pw, height: ph, class: "cp-sky360"}));
+  const grid = LAND360.gridDeg, half = LAND360.altitudeHalfDeg;
+  for (let alt = -half + grid; alt < half; alt += grid) {
+    svg.appendChild(svgEl("line", {x1: L, y1: fmt1(ay(alt)), x2: L + pw, y2: fmt1(ay(alt)), class: "cp-grid"}));
+    svg.appendChild(svgEl("text", {x: L - 3, y: fmt1(ay(alt) + 3), "text-anchor": "end", class: "cp-axis"}, alt + "°"));
+  }
+  for (let az = grid; az < LAND360.horizontalDeg; az += grid) {
+    svg.appendChild(svgEl("line", {x1: fmt1(ax(az)), y1: TOP, x2: fmt1(ax(az)), y2: TOP + ph, class: "cp-grid"}));
+  }
+  for (let az = 0; az <= LAND360.horizontalDeg; az += PANORAMA_AZIMUTH_LABEL_DEG) {
+    svg.appendChild(svgEl("text", {x: fmt1(ax(az)), y: TOP + ph + 12, class: "cp-axis",
+                                   "text-anchor": az === 0 ? "start" : az === 360 ? "end" : "middle"}, (az % 360) + "°"));
+  }
+  const terrainReady = !!(terrain && terrain.available);
+  if (terrainReady) {
+    /* 稜線 polygon（表示用）。まだ読んでいない方位（null）で区切る = Planner の 360° の稜線（読んでいない所は結ばない） */
+    const segments = [], current = [];
+    const flush = () => { if (current.length >= 2) segments.push(current.slice()); current.length = 0; };
+    for (const q of terrain.skyline) {
+      if (q.altitude_deg === null) { flush(); continue; }
+      current.push([fmt1(ax(q.azimuth_deg)), fmt1(ay(q.altitude_deg))]);
+    }
+    flush();
+    const bottom = TOP + ph;
+    for (const seg of segments) {
+      svg.appendChild(svgEl("polygon", {
+        points: seg.map((xy) => xy[0] + "," + xy[1]).join(" ") + " " + seg[seg.length - 1][0] + "," + bottom + " " + seg[0][0] + "," + bottom,
+        class: "cp-terrain", "data-panorama-terrain": ""}));
+    }
+  }
+  svg.appendChild(svgEl("line", {x1: L, y1: fmt1(ay(0)), x2: L + pw, y2: fmt1(ay(0)), class: "cp-horizon360"}));
+  for (const [az, name] of PANORAMA_COMPASS) {
+    svg.appendChild(svgEl("text", {x: fmt1(ax(az) + (az === 0 ? 3 : az === 360 ? -3 : 0)), y: fmt1(ay(0) + 12), class: "cp-legend",
+                                   "text-anchor": az === 0 ? "start" : az === 360 ? "end" : "middle"}, name));
+  }
+  /* ターゲット方向（赤の破線）と被写体 ▲ */
+  const tx = ax(model.target.azimuth_deg);
+  svg.appendChild(svgEl("line", {x1: fmt1(tx), y1: TOP, x2: fmt1(tx), y2: TOP + ph, class: "cp-target-dir"}));
+  svg.appendChild(svgEl("text", {x: fmt1(tx + (tx > L + pw - 70 ? -3 : 3)), y: TOP + 10, class: "cp-legend dir-target",
+                                 "text-anchor": tx > L + pw - 70 ? "end" : "start"}, "ターゲット方向"));
+  const ty = ay(model.target.altitude_deg);
+  svg.appendChild(svgEl("polygon", {points: fmt1(tx) + "," + fmt1(ty - 5) + " " + fmt1(tx - 4) + "," + fmt1(ty + 2)
+                                    + " " + fmt1(tx + 4) + "," + fmt1(ty + 2), class: "cp-target"}));
+  /* 見る方向（緑の点線） */
+  const vx = ax(model.view_azimuth_deg);
+  svg.appendChild(svgEl("line", {x1: fmt1(vx), y1: TOP, x2: fmt1(vx), y2: TOP + ph, class: "cp-view-dir"}));
+  svg.appendChild(svgEl("text", {x: fmt1(vx + (vx > L + pw - 50 ? -3 : 3)), y: TOP + ph - 4, class: "cp-legend dir-view",
+                                 "text-anchor": vx > L + pw - 50 ? "end" : "start"}, "見る方向"));
+  /* 共有された時刻の太陽 / 月（1 日の線は描かない） */
+  const moon = celestialDiscClass(plan) === "cp-moon";
+  const cx = ax(model.celestial.azimuth_deg), cy = ay(model.celestial.altitude_deg);
+  svg.appendChild(svgEl("circle", {cx: fmt1(cx), cy: fmt1(cy), r: 5, class: celestialDiscClass(plan) + " now"}));
+  const right = cx > L + pw - 60;
+  svg.appendChild(svgEl("text", {x: fmt1(cx + (right ? -8 : 8)), y: fmt1(cy + (moon ? 14 : -6)), class: "cp-legend now",
+                                 "text-anchor": right ? "end" : "start"}, (moon ? "☾ " : "☀ ") + localClockText(plan)));
+  svg.appendChild(svgEl("text", {x: L + 4, y: TOP + 10, class: "cp-legend"}, (moon ? "☾ " : "☀ ") + celestialLabel(plan)));
+  replaceFigure($("composition-figure"), svg);
+  const sunName = celestialLabel(plan);
+  const dAz = signedAzimuthDifferenceDeg(plan.celestial_azimuth_deg, plan.target_azimuth_deg);
+  const dAlt = plan.celestial_altitude_deg - plan.target_elevation_angle_deg;
+  const complete = !!(terrain && terrain.complete);
+  const terrainNote = terrainReady
+    ? (complete
+      ? "稜線は国土地理院の標高タイルから表示用に描いたもので、共有された計画値（撮影地点・日時・被写体の方位と仰角）は変更していません。全周の地形は 1 色で描いています。"
+      : "地形（稜線）を読み込んでいます。読めた方位から描いています…")
+    : (terrain && complete ? "地形（稜線）を取得できませんでした。" : "地形（稜線）を読み込んでいます…");
+  $("composition-caption").textContent =
+    "共有元のプレビューと同じ 360°（全周）の図です。横は方位（左端と右端が北）、縦は高度 −" + half + "°〜+" + half + "° です。"
+    + "緑の点線が共有元の見る方向（方位 " + fmt1(model.view_azimuth_deg) + "°・" + compassName(model.view_azimuth_deg) + "）、赤の破線がターゲット方向です。"
+    + sunName + " は共有された時刻の位置だけを描いています（被写体から 横 " + fmt1(Math.abs(dAz)) + "°" + (dAz > 0 ? "右" : dAz < 0 ? "左" : "")
+    + " / 縦 " + fmt1(Math.abs(dAlt)) + "°" + (dAlt > 0 ? "上" : dAlt < 0 ? "下" : "") + "）。"
+    + terrainNote
+    + (receivedIntegrity(plan) !== null ? VIEWER.composition_reference_note : "");
+  $("composition").dataset.terrain = terrainReady ? (complete ? "ready" : "loading") : (terrain && complete ? "unavailable" : "pending");
+  $("composition").dataset.figure = "panorama";
+  const attr = $("composition-attr");
+  while (attr.firstChild) attr.removeChild(attr.firstChild);
+  if (terrainReady) {
+    attr.appendChild(document.createTextNode("標高データ: "));
+    attr.appendChild(attributionLink());
+    attr.appendChild(document.createTextNode(VIEWER.gsi_attribution_suffix + " 標高タイル"));
+  }
+  attr.hidden = !terrainReady;
 }
 
 function attributionLink() {
@@ -1566,10 +2264,17 @@ function renderMap(plan, zoom, center) {
 }
 /* 扇形の意味。v1 = 共有された画角（従来の文）、v2 = adapter が決める（画角 / 探した方位の範囲 / 無し） */
 function mapFanNote(plan) {
+  if (plan.view && plan.view.lens === SPEC.view.lens_full_360) return "360°（全周）なので扇形は描いていません。";
+  if (plan.view) return "扇形は共有元のプレビューの向きと画角の目安です。";
   return hasOwn(plan, "map_fan_note") ? plan.map_fan_note : "扇形は共有された画角の目安です。";
 }
 function mapFanDeg(plan) {
+  if (plan.view && plan.view.lens === SPEC.view.lens_full_360) return null;
   return hasOwn(plan, "map_fov_deg") ? plan.map_fov_deg : compositionModel(plan).fov_horizontal_deg;
+}
+/* 扇の中心の方位（v4 は共有元の枠の向き、v1 は従来どおりターゲット） */
+function mapFanAzimuth(plan) {
+  return plan.view ? plan.view.view_azimuth_deg : plan.target_azimuth_deg;
 }
 /* 被写体の無い plan（v2 星の軌跡）: 撮影地点と見る方向だけ */
 function pointMapCaption(plan) {
@@ -1598,7 +2303,7 @@ function mapOverlay(plan, model) {
                                             : "撮影地点と見る方向（地理院タイル上）"});
   if (!t) return pointMapOverlay(plan, model, svg);
   const fanDeg = mapFanDeg(plan);
-  const ta = plan.target_azimuth_deg;
+  const ta = mapFanAzimuth(plan);
   /* 画角の扇（撮影方向）。長さは被写体までの距離か枠の 45% の短い方 */
   const reach = Math.min(Math.hypot(t.x - o.x, t.y - o.y) || Infinity, Math.min(W, H) * 0.45);
   if (isPlainNumber(fanDeg) && isFinite(reach) && reach > 0) {
@@ -2019,9 +2724,11 @@ window.SidekickShareViewer.v2MapPlan = v2MapPlan;
 
 function clearAll() {
   $("title").textContent = "共有された撮影計画";
-  for (const id of ["when", "summary", "composition", "map", "open-map", "primary", "detail", "share-page"]) {
+  for (const id of ["when", "star-trails", "summary", "composition", "map", "open-map", "primary", "detail", "share-page"]) {
     $(id).hidden = true;
   }
+  lastStarTrails = null;
+  $("star-trails-caption").textContent = "";
   $("map-heading").textContent = MAP_HEADING_V1;
   renderReceivedIntegrity(null);                    /* I-4：前の計画の警告を残さない */
   $("share-integrity").textContent = "";
@@ -2126,8 +2833,14 @@ async function show() {
       renderShare();
       setStatus("撮影計画を読み込みました。", true);
       reportActivity("share_viewed", raw, {});
+      if (plan.plan_genre === "star_trails") {
+        /* 星の軌跡の図（HD-PLANNERSHAREVIEWERSTARTRAILS-003）: 文字と地図を先に出してから描く。通信はしない */
+        yieldToBrowser().then(() => { if (generation === viewGeneration) renderStarTrails(plan); });
+      }
       return;
     }
+    $("star-trails").hidden = true;                    /* v2 の星の軌跡の図を v1 の表示に残さない */
+    lastStarTrails = null;
     $("map-heading").textContent = MAP_HEADING_V1;
     $("title").textContent = planTitle(plan);
     renderWhen(plan);
@@ -2135,15 +2848,39 @@ async function show() {
     renderSummary(plan);
     lastTerrain = null;                                /* 前の計画の稜線・形で描き直さない */
     lastStructure = null;
-    renderComposition(plan, null, null);               /* まず schematic。稜線と建物の形は後から重ねる */
+    /* 2026-11-08（v4）: 共有元のプレビューが 360°（全周）なら全周の図（Planner の 360° と同じ範囲。稜線は後から重ねる）。
+       それ以外は従来の構図イメージ */
+    const panorama = !!plan.view && plan.view.lens === SPEC.view.lens_full_360;
+    lastPanorama = null;
+    $("composition").removeAttribute("data-figure");
+    if (panorama) renderComposition360(plan, null);
+    else renderComposition(plan, null, null);          /* まず schematic。稜線と建物の形は後から重ねる */
     renderMap(plan);
     renderGoogleMaps(plan);
     renderList($("primary-fields"), SPEC.primary_fields, plan);
+    if (plan.view) appendRows($("primary-fields"), viewDetailRows(plan));
     renderList($("detail-fields"), SPEC.detail_fields, plan);
     for (const id of ["summary", "composition", "map", "primary", "detail"]) $(id).hidden = false;
     renderShare(plan);
     setStatus("撮影計画を読み込みました。", true);
     reportActivity("share_viewed", raw, {});           /* 表示が終わってから。待たない */
+    if (panorama) {
+      /* 360°（Human 判断 3.B）: 全周の稜線を 14mm・50mm と同じ標高タイルで読む。建物の形は Planner の 360° と同じく描かない */
+      panoramaTerrainModel(plan, generation, (partial) => {
+        if (generation !== viewGeneration) return;
+        lastPanorama = partial;
+        renderComposition360(plan, partial);
+      }).then((terrain) => {
+        if (generation !== viewGeneration || terrain === null) return;
+        lastPanorama = terrain;
+        renderComposition360(plan, terrain);
+      }).catch(() => {
+        if (generation !== viewGeneration) return;
+        lastPanorama = {available: false, complete: true, skyline: [], error: true};
+        renderComposition360(plan, lastPanorama);
+      });
+      return;
+    }
     /* 建物の形（対象の被写体だけ）。地形より先に来ても後に来ても、そのときの地形と一緒に描き直す */
     structureModel(plan).then((structure) => {
       if (generation !== viewGeneration || structure === null) return;
