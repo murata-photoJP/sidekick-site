@@ -224,22 +224,26 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
   }
 
   // 運営による掲載停止（HTTP には出さない。運用 script / test から呼ぶ）
+  //   12-b（案 C／暫定）: 停止のくり返しや取り下げ後の停止で、削除を遅らせない
+  //   - removed をもう一度停止: 何も書かない（changed: false）
+  //   - unpublished（利用者が取り下げ済み）の停止: state = removed。delete_after = min(今の値, now + 30 日)、state_changed_at は書かない
   async function removeByOperator({ planId, nowMs }) {
     const ref = plans.doc(planId);
     return db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw NOT_FOUND();
       const doc = snap.data();
+      if (doc.state === "removed") return { plan_id: planId, state: "removed", changed: false };
       const now = currentMs(nowMs);
       const deleteAfterMs = lifecycle.deleteAfterFrom(now);
-      if (lifecycle.isExpired(doc, now)) {
-        // 期限切れでは保存を延ばさない。state_changed_at を今にすると、cleanup が導く時刻（+30 日）で
-        // delete_after の min が効かなくなるので書かない（公開時の値のまま）
+      if (lifecycle.isExpired(doc, now) || doc.state === "unpublished") {
+        // 期限切れ・取り下げ済みでは保存を延ばさない。state_changed_at を今にすると、cleanup が導く時刻（+30 日）で
+        // delete_after の min が効かなくなるので書かない（公開時・取り下げ時の値のまま）
         tx.update(ref, { state: "removed", delete_after: ts(Math.min(lifecycle.toMs(doc.delete_after), deleteAfterMs)) });
       } else {
         tx.update(ref, { state: "removed", state_changed_at: ts(now), delete_after: ts(deleteAfterMs) });
       }
-      return { plan_id: planId, state: "removed" };
+      return { plan_id: planId, state: "removed", changed: true };
     });
   }
 

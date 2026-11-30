@@ -282,3 +282,140 @@ test("期限切れ後: 同じ idempotency_key は replay（新しい plan を作
     assert.equal(JSON.stringify(s.plan(r.plan_id)), before, "期限切れの plan が変わった");
   }
 });
+
+// ---- 5. R-07 の S-9〜S-12（QR_REMAINING R-07 の期待値）と 12-b ----
+async function setDeleteAfter(s, planId, ms) {
+  await s.db.runTransaction(async (tx) => tx.update(s.db.collection(CONSTANTS.COLLECTION_PLANS).doc(planId), { delete_after: T.fromMillis(ms) }));
+}
+
+test("S-9（R-07）: 削除待ち中に新しい key・同じ中身で公開すると新しい plan。古い document は変えない", async () => {
+  const s = setup();
+  const old = await s.publish(T0);
+  const before = JSON.stringify(s.plan(old.plan_id));
+  const t = E0 + 10 * DAY_MS;                                                    // 期限切れ（削除待ち）の途中
+  const fresh = await s.publish(t);                                              // 新しい key（同じ GV1）
+  assert.equal(fresh.replayed, false);
+  assert.notEqual(fresh.plan_id, old.plan_id);
+  assert.equal(s.planCount(), 2);
+  assert.equal(JSON.stringify(s.plan(old.plan_id)), before, "古い document が変わった");
+  const doc = s.plan(fresh.plan_id);
+  assert.equal(doc.state, "published");
+  assert.equal(ms(doc.expires_at), lifecycle.add6(t));
+  assert.equal(ms(doc.delete_after), lifecycle.add6(t) + GRACE);
+  assert.equal(doc.snapshot.payload_sha256, s.plan(old.plan_id).snapshot.payload_sha256, "同じ中身");
+  // 古い document は自分の時刻（期限 + 30 日）で消え、新しい plan は残る
+  const rep = await s.store.cleanupEligible({ nowMs: E0 + GRACE });
+  assert.equal(rep.deleted.plans, 1, JSON.stringify(rep));
+  assert.equal(s.plan(old.plan_id), null);
+  assert.ok(s.plan(fresh.plan_id));
+});
+
+test("S-10（R-07）: P5 が書いた document（delete_after = expires_at）は store の cleanup でも期限 + 30 日まで keep", async () => {
+  const s = setup();
+  const r = await s.publish(T0);
+  await setDeleteAfter(s, r.plan_id, E0);                                       // P5 の publish が書いた形
+  let rep = await s.store.cleanupEligible({ nowMs: E0 });
+  assert.equal(rep.deleted.plans, 0, JSON.stringify(rep));
+  assert.equal(rep.kept, 1, "query に拾われて keep になる");
+  rep = await s.store.cleanupEligible({ nowMs: E0 + GRACE - 1 });
+  assert.equal(rep.deleted.plans, 0, JSON.stringify(rep));
+  assert.ok(s.plan(r.plan_id));
+  rep = await s.store.cleanupEligible({ nowMs: E0 + GRACE });
+  assert.equal(rep.deleted.plans, 1, JSON.stringify(rep));
+  assert.equal(s.plan(r.plan_id), null);
+});
+
+test("S-11（R-07）: 再送の記録が消えた後の同じ key は、今のまま新しい plan（記録が残っている間は replay）", async () => {
+  const s = setup();
+  const key = newKey();
+  const r = await s.publish(T0, key);
+  // 記録の delete_after（公開 + 30 日）を過ぎても、cleanup が消すまでは replay
+  const still = await s.publish(T0 + GRACE, key);
+  assert.equal(still.replayed, true);
+  assert.equal(still.plan_id, r.plan_id);
+  assert.equal(s.planCount(), 1);
+  const rep = await s.store.cleanupEligible({ nowMs: T0 + GRACE });
+  assert.equal(rep.deleted.idempotency, 1, JSON.stringify(rep));
+  assert.equal(rep.deleted.plans, 0, "active の plan は消さない");
+  const before = JSON.stringify(s.plan(r.plan_id));
+  const again = await s.publish(T0 + GRACE + 1, key);
+  assert.equal(again.replayed, false, "site では拒否しない（Planner 側は R-05 の 28 日で止める）");
+  assert.notEqual(again.plan_id, r.plan_id);
+  assert.equal(s.planCount(), 2);
+  assert.equal(JSON.stringify(s.plan(r.plan_id)), before, "元の plan は変えない");
+  assert.equal(ms(s.plan(again.plan_id).expires_at), lifecycle.add6(T0 + GRACE + 1));
+});
+
+test("S-12（R-07、12-b）: removed の再停止は書かない（active で停止した後・期限切れで停止した後）", async () => {
+  const s = setup();
+  const t0 = T0 + DAY_MS;
+  const a = await s.publish(T0);
+  const first = await s.store.removeByOperator({ planId: a.plan_id, nowMs: t0 });
+  assert.deepEqual(first, { plan_id: a.plan_id, state: "removed", changed: true });
+  const b = await s.publish(T0);
+  await s.store.removeByOperator({ planId: b.plan_id, nowMs: E0 });
+  for (const [label, id, at, wantDelete, wantChanged] of [
+    ["active で停止", a.plan_id, t0 + 10 * DAY_MS, t0 + GRACE, t0],
+    ["期限切れで停止", b.plan_id, E0 + 10 * DAY_MS, E0 + GRACE, T0]
+  ]) {
+    const w = s.writesOf(id);
+    const before = JSON.stringify(s.plan(id));
+    const out = await s.store.removeByOperator({ planId: id, nowMs: at });
+    assert.deepEqual(out, { plan_id: id, state: "removed", changed: false }, label);
+    assert.equal(s.writesOf(id), w, label + ": 書いた");
+    assert.equal(JSON.stringify(s.plan(id)), before, label + ": 変わった");
+    assert.equal(ms(s.plan(id).delete_after), wantDelete, label);
+    assert.equal(ms(s.plan(id).state_changed_at), wantChanged, label);
+  }
+});
+
+test("S-12（R-07、12-b）: 29 日ごとに停止をくり返しても、削除は最初の停止 + 30 日から遅れない", async () => {
+  const s = setup();
+  const t0 = T0 + DAY_MS;
+  const r = await s.publish(T0);
+  await s.store.removeByOperator({ planId: r.plan_id, nowMs: t0 });
+  await s.store.removeByOperator({ planId: r.plan_id, nowMs: t0 + 29 * DAY_MS });
+  assert.equal(ms(s.plan(r.plan_id).delete_after), t0 + GRACE);
+  let rep = await s.store.cleanupEligible({ nowMs: t0 + GRACE - 1 });
+  assert.equal(rep.deleted.plans, 0, JSON.stringify(rep));
+  rep = await s.store.cleanupEligible({ nowMs: t0 + GRACE });
+  assert.equal(rep.deleted.plans, 1, JSON.stringify(rep));
+  assert.equal(s.plan(r.plan_id), null);
+  await rejectsCode(s.store.removeByOperator({ planId: r.plan_id, nowMs: t0 + 58 * DAY_MS }), "NOT_FOUND");
+});
+
+test("12-b: 利用者が取り下げた掲載の運営停止は state=removed、delete_after は取り下げ + 30 日のまま、state_changed_at は書かない", async () => {
+  const s = setup();
+  const t0 = T0 + DAY_MS;
+  const r = await s.publish(T0);
+  await s.store.unpublish({ planId: r.plan_id, manageToken: r.manage_token, nowMs: t0 });
+  const out = await s.store.removeByOperator({ planId: r.plan_id, nowMs: t0 + 20 * DAY_MS });
+  assert.deepEqual(out, { plan_id: r.plan_id, state: "removed", changed: true });
+  const doc = s.plan(r.plan_id);
+  assert.equal(doc.state, "removed");
+  assert.equal(ms(doc.delete_after), t0 + GRACE);
+  assert.equal(ms(doc.state_changed_at), t0);
+  assert.equal(lifecycle.deletionEligibleAtMs(doc), t0 + GRACE);
+  // 利用者の取り下げは removed を書き換えない
+  assert.deepEqual(await s.store.unpublish({ planId: r.plan_id, manageToken: r.manage_token, nowMs: t0 + 21 * DAY_MS }), { plan_id: r.plan_id, state: "removed", changed: false });
+  let rep = await s.store.cleanupEligible({ nowMs: t0 + GRACE - 1 });
+  assert.equal(rep.deleted.plans, 0, JSON.stringify(rep));
+  rep = await s.store.cleanupEligible({ nowMs: t0 + GRACE });
+  assert.equal(rep.deleted.plans, 1, JSON.stringify(rep));
+  assert.equal(s.plan(r.plan_id), null);
+});
+
+test("12-b: 取り下げ後の停止は delete_after = min(今の値, now + 30 日)（取り下げ + 30 日を延ばさない）", async () => {
+  const s = setup();
+  const t0 = T0 + DAY_MS;
+  const r = await s.publish(T0);
+  await s.store.unpublish({ planId: r.plan_id, manageToken: r.manage_token, nowMs: t0 });
+  // 保存された delete_after が now + 30 日より遠い（形の崩れ）ときだけ now + 30 日に縮む（期限切れの枝と同じ min）
+  await setDeleteAfter(s, r.plan_id, t0 + 400 * DAY_MS);
+  await s.store.removeByOperator({ planId: r.plan_id, nowMs: t0 + DAY_MS });
+  assert.equal(ms(s.plan(r.plan_id).delete_after), t0 + DAY_MS + GRACE);
+  const r2 = await s.publish(T0);
+  await s.store.unpublish({ planId: r2.plan_id, manageToken: r2.manage_token, nowMs: t0 });
+  await s.store.removeByOperator({ planId: r2.plan_id, nowMs: t0 + DAY_MS });
+  assert.equal(ms(s.plan(r2.plan_id).delete_after), t0 + GRACE);
+});

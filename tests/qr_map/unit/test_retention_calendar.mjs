@@ -198,6 +198,18 @@ test("古い document（期限 + 30 日の delete_after）は、古い時刻ま�
   assert.equal(legacy.delete_after, legacy.expires_at + 30 * DAY_MS);
 });
 
+test("S-10（R-07）: P5 が書いた document（delete_after = expires_at）は、期限 + 30 日まで keep（案 C／暫定）", () => {
+  const t0 = P("2026-11-03T00:00:00.000Z");
+  const expires = lifecycle.expiresAtFrom(t0);
+  const p5 = { state: "published", state_changed_at: t0, last_activity_at: t0, expires_at: expires, delete_after: expires };
+  // query（delete_after <= now）には期限から拾われるが、state から導く時刻（期限 + 30 日）が来るまで消さない
+  assert.equal(lifecycle.deletionEligibleAtMs(p5), expires + 30 * DAY_MS);
+  assert.equal(lifecycle.planCleanupVerdict(p5, expires - 1), "keep");
+  assert.equal(lifecycle.planCleanupVerdict(p5, expires), "keep");
+  assert.equal(lifecycle.planCleanupVerdict(p5, expires + 30 * DAY_MS - 1), "keep");
+  assert.equal(lifecycle.planCleanupVerdict(p5, expires + 30 * DAY_MS), "delete");
+});
+
 test("consent: 受けるのは qr-map-consent/2 だけ", () => {
   assert.deepEqual([...CONSTANTS.CONSENT_VERSIONS], ["qr-map-consent/2"]);
 });
