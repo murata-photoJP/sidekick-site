@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>プランナーQRマップ（開発版） | Sidekick Lab</title>
+<title>プランナーQRマップ | Sidekick Lab</title>
 <meta name="description" content="Sidekick Planner で立てた撮影計画のうち、公開を選んだものを地図で見られます。">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/assets/planner-map/planner-map.css">
 </head>
 <body>
-<!-- プランナーQRマップ（G-3 Map Viewer、開発版）。本番 navigation からはまだ link しない（HD-PLANNERQRMAP-001）。
+<!-- プランナーQRマップ（G-3 Map Viewer）。本番 navigation からはまだ link しない（HD-PLANNERQRMAP-001）。
      計画は G-2 の /api/qr-map（tile / open）だけで取る。地理院タイルは browser から直接取得。analytics なし。 -->
 <!-- G-3.3 導入カード: 地図とは別の層。h1 の中で「何ができる画面か」（headline）を製品名（eyebrow）より強く見せる。
      凡例は実物と同じ形の pin（装飾なので aria-hidden、意味は文で伝える）。 -->
@@ -26,6 +26,8 @@
     <li><span class="pm-legend pm-legend-group" aria-hidden="true"><svg viewBox="0 0 48 56" width="22" height="26" focusable="false"><path class="pm-pin-shape pm-pin-stack" transform="translate(8 0)" d="M20 50.5 C20 50.5 4 31.5 4 19 A16 16 0 1 1 36 19 C36 31.5 20 50.5 20 50.5 Z"/><g transform="translate(0 4)"><path class="pm-pin-shape" d="M20 50.5 C20 50.5 4 31.5 4 19 A16 16 0 1 1 36 19 C36 31.5 20 50.5 20 50.5 Z"/><text class="pm-legend-count" x="20" y="19" text-anchor="middle" dominant-baseline="central" font-size="19">3</text></g></svg></span><span><span class="pm-phrase">数字のピンは、</span><span class="pm-phrase">この付近にある計画の数です。</span></span></li>
   </ul>
 </header>
+<!-- β1.05（P4 K-1）: 公開を受け付けていないときの帯。文は map-core.js（tile の応答の publishing で出す）。 -->
+<p id="pm-closed" class="pm-closed" role="note" hidden></p>
 <main class="pm-main">
   <div id="pm-map" role="region" aria-label="撮影計画の地図"></div>
   <aside id="pm-panel" class="pm-panel" aria-live="polite" hidden>

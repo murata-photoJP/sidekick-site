@@ -1,9 +1,10 @@
-// PublicPlan の lifecycle（純関数。HD-G0-006 / HD-G1-005）。
+// PublicPlan の lifecycle（純関数。HD-G0-006 / HD-G1-005 / HD-PLANNERQRMAPRETENTION-001）。
 //
 //   state: "published" | "unpublished" | "removed"（removed は運営による掲載停止）
 //   active（Map / 詳細に出る）= state == "published" && now < expires_at   ← expired は state にしない
-//   activity = 詳細を明示的に開いたときだけ。expires_at = activity + 180 日。前回から 24 時間以内なら更新しない
-//   物理削除の対象 = unpublished / removed になってから 30 日、または expires_at から 30 日を過ぎたもの
+//   登録: expires_at = add6(published_at)（余裕なし）
+//   activity = 詳細を明示的に開いたときだけ（R11）: T = add6(now)。T > expires_at のときだけ expires_at = T + 24 時間
+//   物理削除の対象 = published は expires_at から（猶予 0）、unpublished / removed はなってから 30 日
 //   delete_after を document に持たせ、状態が変わるたびに書き直す（cleanup は delete_after <= now の 1 query）
 "use strict";
 
@@ -18,8 +19,21 @@ function toMs(value) {
   return NaN;
 }
 
-function expiresAtFrom(activityMs) {
-  return activityMs + CONSTANTS.LISTING_DAYS * DAY_MS;
+// UTC の暦で 6 か月後。移った先の月に同じ日が無ければ、その月の末日。時刻とミリ秒はそのまま。
+// setUTCMonth だけだと月末であふれる（8/31 → 3/3）。切り捨てがあるので時刻について単調ではない（R11 が補う）
+function add6(ms) {
+  const d = new Date(ms);
+  const total = d.getUTCFullYear() * 12 + d.getUTCMonth() + CONSTANTS.LISTING_MONTHS;
+  const year = Math.floor(total / 12);
+  const month = total - year * 12;
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return Date.UTC(year, month, Math.min(d.getUTCDate(), last),
+    d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
+}
+
+// 登録時の期限（余裕を付けない）
+function expiresAtFrom(publishedMs) {
+  return add6(publishedMs);
 }
 
 function deleteAfterFrom(baseMs) {
@@ -30,17 +44,23 @@ function isActive(doc, nowMs) {
   return !!doc && doc.state === "published" && nowMs < toMs(doc.expires_at);
 }
 
-// 詳細を開いたときに延長すべきか（24 時間以内の再アクセスでは書かない）
-function shouldRecordActivity(doc, nowMs) {
-  if (!isActive(doc, nowMs)) return false;
-  const last = toMs(doc.last_activity_at);
-  return !(nowMs - last < CONSTANTS.ACTIVITY_THROTTLE_MS);
+// published のまま期限を過ぎた計画（取り下げ済み・停止済みは含まない）
+function isExpired(doc, nowMs) {
+  return !!doc && doc.state === "published" && !isActive(doc, nowMs);
+}
+
+// R11: 詳細を開いたときの新しい expires_at。書かなくてよいときは null。
+// 期限は常に「T + 余裕」から作るので、余裕は重ならない。T > expires_at のときだけ書くので、期限は縮まない
+function extendedExpiresAt(doc, nowMs) {
+  if (!isActive(doc, nowMs)) return null;
+  const target = add6(nowMs);
+  return target > toMs(doc.expires_at) ? target + CONSTANTS.EXTENSION_PAD_MS : null;
 }
 
 // 物理削除の対象になる時刻（state から導く。delete_after と一致することを test で固定する）
 function deletionEligibleAtMs(doc) {
   if (!doc) return NaN;
-  if (doc.state === "published") return deleteAfterFrom(toMs(doc.expires_at));
+  if (doc.state === "published") return toMs(doc.expires_at);
   if (doc.state === "unpublished" || doc.state === "removed") return deleteAfterFrom(toMs(doc.state_changed_at));
   return NaN;
 }
@@ -52,7 +72,7 @@ function isDeletionEligible(doc, nowMs) {
 
 // G-5.1（HD-PLANNERQRMAP-044）: 物理削除してよいかの判定（cleanup は query の delete_after だけを信用しない）。
 //   "delete"    : 削除してよい
-//   "keep"      : まだ削除しない（active・猶予 30 日の途中・delete_after と state の不一致など）
+//   "keep"      : まだ削除しない（active・取り消しの猶予 30 日の途中・delete_after と state の不一致など）
 //   "malformed" : 形が壊れている（state 不明・時刻が無い / Timestamp でない）→ 削除せず数えるだけ
 // 誤削除防止を最優先: active（published かつ now < expires_at）は delete_after が何であっても削除しない。
 // 削除するのは「state から導いた削除可能時刻」と「保存された delete_after」の両方が now 以前のときだけ。
@@ -76,7 +96,7 @@ function auxCleanupVerdict(doc, nowMs) {
 }
 
 module.exports = {
-  STATES, toMs, expiresAtFrom, deleteAfterFrom,
-  isActive, shouldRecordActivity, deletionEligibleAtMs, isDeletionEligible,
+  STATES, toMs, add6, expiresAtFrom, deleteAfterFrom,
+  isActive, isExpired, extendedExpiresAt, deletionEligibleAtMs, isDeletionEligible,
   planCleanupVerdict, auxCleanupVerdict
 };

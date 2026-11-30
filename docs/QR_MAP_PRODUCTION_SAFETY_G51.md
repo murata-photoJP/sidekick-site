@@ -41,12 +41,12 @@ production を返すのは、次が **すべて** 揃ったときだけ。1 つ�
 
 - Firestore TTL は使わない（billing = Blaze 必須。Spark で MVP を始めるため）。
 - `api/qr-map-cleanup.js`（新 function、GET、Vercel Cron が `Authorization: Bearer <CRON_SECRET>` を付けて 1 日 1 回）→ `store.cleanupEligible()`。
-- 判定（`lifecycle.planCleanupVerdict`）: active（published かつ now < expires_at）は delete_after が何であっても残す ／ 削除は「state から導いた削除可能時刻（期限切れ・取り消し・運営停止 ＋ 30 日）」と「保存された delete_after」の両方が now 以前のときだけ ／ state 不明・時刻欠落 / 非 Timestamp は malformed として数えるだけ。
+- 判定（`lifecycle.planCleanupVerdict`）: active（published かつ now < expires_at）は delete_after が何であっても残す ／ 削除は「state から導いた削除可能時刻（期限切れは expires_at、取り消し・運営停止は ＋ 30 日。HD-PLANNERQRMAPRETENTION-001）」と「保存された delete_after」の両方が now 以前のときだけ ／ state 不明・時刻欠落 / 非 Timestamp は malformed として数えるだけ。
 - bounded: collection ごとに最大 `CLEANUP_BATCH_LIMIT`（200）件、超えれば `more: true` で次回へ。limit 引数も 200 に丸める。
 - 読んだ後に更新された document は消さない（`lastUpdateTime` 前提条件。例: 詳細を開いて期限が延びた）。
 - idempotent: 再実行で消えるのは削除可能なものだけ。応答は件数だけ（plan_id・座標・fragment を返さない）。
 - 補助 document（`qr_map_idempotency`・`qr_map_counters`）は delete_after 以降に削除。
-- Map の可視性は従来どおり query 時の即時判定（`state == published AND expires_at > now`）。activity は詳細を明示的に開いたときだけ・24 時間に 1 回まで・180 日。
+- Map の可視性は従来どおり query 時の即時判定（`state == published AND expires_at > now`）。activity は詳細を明示的に開いたときだけ。期限は暦の 6 か月で、更新は R11（`docs/QR_MAP_SERVER_CORE.md` §7）。
 
 ## 5. Cron
 

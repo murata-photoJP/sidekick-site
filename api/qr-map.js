@@ -4,7 +4,7 @@
 //
 // route（1 function に集約: Hobby の関数数 12 本の余裕を残し、WAF rate limit rule を 1 つの path に当てられる）:
 //   POST /api/qr-map?op=publish    { fragment, idempotency_key, consent_version }  → 201 { plan_id, manage_token, ... }
-//   POST /api/qr-map?op=unpublish  { plan_id, manage_token }                        → 200 { plan_id, state }
+//   POST /api/qr-map?op=unpublish  { plan_id, manage_token }                        → 200 { plan_id, state, changed }（期限切れは state:"expired", changed:false）
 //   POST /api/qr-map?op=open       { plan_id }   詳細を明示的に開く（= activity）   → 200 { fragment, ... }
 //   GET  /api/qr-map?op=tile&z=&x=&y=           1 data tile 分（activity は更新しない）
 //

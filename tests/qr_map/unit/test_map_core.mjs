@@ -9,6 +9,81 @@ const require = createRequire(import.meta.url);
 const core = require("../../../assets/planner-map/map-core.js");
 const tiles = require("../../../api/_qr_map/tiles.js");
 
+const PLAN_ID = "0123456789abcdef0123456789abcdef";
+
+test("parseCenterHandoff: 正しい値は地点と固定の縮尺を返す。縮尺は data tile 段 6 に収まる", () => {
+  const now = 1_800_000_000_000;
+  const view = core.parseCenterHandoff(JSON.stringify({ lat: 35.302658, lon: 139.524494, at: now - 1000 }), now);
+  assert.deepEqual(view, { center: [35.302658, 139.524494], zoom: 11 });
+  assert.equal(core.serverLevelFor(view.zoom), 6);
+  assert.equal(core.serverLevelFor(12), 10);     // 否定対照: 1 段上げると細かい段になる
+});
+
+test("parseCenterHandoff: 渡された縮尺や余分な値は使わない", () => {
+  const now = 1_800_000_000_000;
+  const view = core.parseCenterHandoff(JSON.stringify({ lat: 35, lon: 139, at: now, z: 18, zoom: 18 }), now);
+  assert.equal(view.zoom, 11);
+});
+
+test("parseCenterHandoff: 古い・未来・形の違う値は捨てる", () => {
+  const now = 1_800_000_000_000;
+  const good = { lat: 35, lon: 139, at: now };
+  assert.ok(core.parseCenterHandoff(JSON.stringify({ ...good, at: now - 60_000 }), now));
+  assert.equal(core.parseCenterHandoff(JSON.stringify({ ...good, at: now - 60_001 }), now), null);
+  assert.ok(core.parseCenterHandoff(JSON.stringify({ ...good, at: now + 5_000 }), now));
+  assert.equal(core.parseCenterHandoff(JSON.stringify({ ...good, at: now + 5_001 }), now), null);
+  for (const bad of ["", "not json", "null", "[]", "1", '{"lat":35}',
+    JSON.stringify({ ...good, lat: "35" }), JSON.stringify({ ...good, lat: 90.01 }), JSON.stringify({ ...good, lon: -180.01 }),
+    JSON.stringify({ ...good, at: "x" }), '{"lat":1e999,"lon":139,"at":' + now + "}"]) {
+    assert.equal(core.parseCenterHandoff(bad, now), null, bad);
+  }
+});
+
+test("parseMapHash: 正しい値", () => {
+  assert.deepEqual(core.parseMapHash("#lat=35.418&lon=138.87&z=14&plan=" + PLAN_ID),
+    { view: { center: [35.418, 138.87], zoom: 14 }, plan: PLAN_ID });
+  assert.deepEqual(core.parseMapHash("#lat=35.4&lon=138.8&z=9"), { view: { center: [35.4, 138.8], zoom: 9 }, plan: null });
+  assert.deepEqual(core.parseMapHash("#plan=" + PLAN_ID), { view: null, plan: PLAN_ID });
+  assert.deepEqual(core.parseMapHash("#plan=" + PLAN_ID + "&lon=-180&z=9&lat=-90").view, { center: [-90, -180], zoom: 9 });
+  assert.deepEqual(core.parseMapHash("#lat=1e-5&lon=0&z=9.6").view, { center: [0.00001, 0], zoom: 10 });  // Python / JS の数値表記
+});
+
+test("parseMapHash: z は 5〜18 に clamp", () => {
+  assert.equal(core.parseMapHash("#lat=35&lon=138&z=1").view.zoom, 5);
+  assert.equal(core.parseMapHash("#lat=35&lon=138&z=-3").view.zoom, 5);
+  assert.equal(core.parseMapHash("#lat=35&lon=138&z=99").view.zoom, 18);
+});
+
+test("parseMapHash: hash なし・範囲外・NaN・欠けた値・重複は view を null にする（呼ぶ側は INITIAL_VIEW）", () => {
+  const none = { view: null, plan: null };
+  for (const hash of ["", "#", undefined, null, "#foo", "#=1", "#lat", "#&&&"]) assert.deepEqual(core.parseMapHash(hash), none, String(hash));
+  for (const hash of ["#lat=90.1&lon=138&z=9", "#lat=-90.1&lon=138&z=9", "#lat=35&lon=180.1&z=9", "#lat=35&lon=-181&z=9",
+    "#lat=NaN&lon=138&z=9", "#lat=35&lon=Infinity&z=9", "#lat=35&lon=138&z=NaN", "#lat=1e999&lon=138&z=9",
+    "#lat=&lon=138&z=9", "#lat=35&lon=&z=9", "#lat=35&lon=138&z=", "#lat=35&lon=138", "#lon=138&z=9", "#lat=35&z=9",
+    "#lat=0x10&lon=138&z=9", "#lat=35%2E1&lon=138&z=9", "#lat=+35&lon=138&z=9", "#lat= 35&lon=138&z=9",
+    "#lat=35&lat=36&lon=138&z=9", "#__proto__=1&constructor=2"]) {
+    assert.deepEqual(core.parseMapHash(hash), none, hash);
+  }
+});
+
+test("parseMapHash: 不正な plan は null（位置は生かす）", () => {
+  const view = { center: [35, 138], zoom: 9 };
+  for (const plan of ["", "abc", PLAN_ID.toUpperCase(), PLAN_ID + "0", PLAN_ID.slice(1), "g" + PLAN_ID.slice(1), "../" + PLAN_ID, encodeURIComponent(PLAN_ID) + "%00"]) {
+    assert.deepEqual(core.parseMapHash("#lat=35&lon=138&z=9&plan=" + plan), { view, plan: null }, plan);
+  }
+  assert.equal(core.parseMapHash("#plan=" + PLAN_ID + "&plan=" + PLAN_ID).plan, null);
+});
+
+test("reportMailto: 件名・本文に plan_id だけ。不正な plan_id には作らない", () => {
+  const url = new URL(core.reportMailto(PLAN_ID));
+  assert.equal(url.protocol, "mailto:");
+  assert.equal(url.pathname, "murata@mbg.nifty.com");
+  assert.deepEqual([...url.searchParams.keys()], ["subject", "body"]);
+  assert.equal(url.searchParams.get("subject"), "plan_id=" + PLAN_ID);
+  assert.equal(url.searchParams.get("body"), "plan_id=" + PLAN_ID);
+  for (const bad of [undefined, null, "", "abc", PLAN_ID + "\r\nbcc:x@example.com"]) assert.equal(core.reportMailto(bad), null);
+});
+
 test("表示 zoom → server の data tile 段（6 / 10 / 14 だけ）。引きすぎた表示では取りに行かない", () => {
   assert.equal(core.serverLevelFor(5), null);
   assert.equal(core.serverLevelFor(6), 6);
@@ -128,4 +203,18 @@ test("G-3.1: card の短い日時と、marker の名前（ジャンル ＋ 被�
 test("G-3.2: 初期表示は server の段（6）で取れる zoom。開いた瞬間に計画を取りに行く", () => {
   assert.equal(core.serverLevelFor(core.INITIAL_VIEW.zoom), 6);
   assert.ok(core.INITIAL_VIEW.zoom >= core.MIN_FETCH_ZOOM);
+});
+
+test("β1.05 P4 K-1: publishingState は 1 枚でも closed なら closed、全部 open なら open、それ以外は unknown（帯を変えない）", () => {
+  assert.equal(core.publishingState([{ publishing: "open" }, { publishing: "open" }]), "open");
+  assert.equal(core.publishingState([{ publishing: "open" }, { publishing: "closed" }]), "closed");
+  assert.equal(core.publishingState([{ publishing: "closed" }]), "closed");
+  assert.equal(core.publishingState([{ plans: [] }]), "unknown");                    // 古い server（field なし）
+  assert.equal(core.publishingState([{ publishing: "open" }, { plans: [] }]), "unknown");
+  assert.equal(core.publishingState([{ publishing: "OPEN" }]), "unknown");           // 知らない値で帯を消さない
+  assert.equal(core.publishingState([]), "unknown");
+  assert.equal(core.publishingState(null), "unknown");
+  assert.match(core.PUBLISHING_CLOSED_NOTICE, /新しい撮影計画の公開を受け付けていません/);
+  assert.match(core.PUBLISHING_CLOSED_NOTICE, /地図はこれまでどおり見られます/);
+  assert.match(core.PUBLISHING_CLOSED_EMPTY, /^この範囲には、まだ掲載がありません（/);
 });

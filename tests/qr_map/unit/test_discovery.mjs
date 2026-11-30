@@ -113,3 +113,20 @@ test("tile の応答（publicView）に categories が足され、既存の項�
     ["categories", "genre", "genre_label", "lat", "location_precision", "lon", "plan_id", "sky_object_label", "t_d", "target_label"]);
   assert.deepEqual(tile.plans[0].categories, ["pearl"]);
 });
+
+test("β1.05 P4 K-1: tile の応答の publishing は QR_MAP_PUBLISH_ENABLED だけで決まる（\"true\" のときだけ open）", async () => {
+  const fakeDb = {
+    collection: () => ({
+      where() { return this; },
+      limit() { return { get: async () => ({ docs: [] }) }; }
+    })
+  };
+  const T = { fromMillis: (ms) => ({ toMillis: () => ms }) };
+  const tileOf = (env) => createStore({ db: fakeDb, Timestamp: T }, env).getTile({ z: 6, x: 56, y: 25 });
+  assert.equal((await tileOf({})).publishing, "closed");
+  assert.equal((await tileOf({ QR_MAP_PUBLISH_ENABLED: "false" })).publishing, "closed");
+  assert.equal((await tileOf({ QR_MAP_PUBLISH_ENABLED: "TRUE" })).publishing, "closed");   // fail-closed と同じ判定
+  assert.equal((await tileOf({ QR_MAP_PUBLISH_ENABLED: "true" })).publishing, "open");
+  const tile = await tileOf({});
+  assert.deepEqual(Object.keys(tile).sort(), ["count", "plans", "publishing", "truncated", "x", "y", "z"]);
+});

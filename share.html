@@ -60,6 +60,9 @@
   font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;user-select:all;-webkit-user-select:all}
  #planner-guide{background:transparent;margin-top:18px}
  #planner-guide p{font-size:14px;line-height:1.7;color:var(--fg);margin:0 0 10px}
+ #qr-map-guide{background:transparent;padding:10px 12px}
+ #qr-map-guide h2{margin:0 0 2px}
+ #qr-map-guide p{font-size:13px;line-height:1.6;color:var(--fg);margin:0 0 8px}
  details{border:1px solid var(--line);border-radius:8px;background:var(--card);
   padding:0 14px;margin:0 0 14px}
  details[open]{padding-bottom:12px}
@@ -154,6 +157,12 @@
  </div>
 
  <p class="integrity" id="received-integrity" role="status" hidden></p>
+
+ <section id="qr-map-guide">
+  <h2>QRマップ</h2>
+  <p>ほかの人が公開した撮影計画を、地図で見られます。</p>
+  <a class="button secondary" id="qr-map-link" href="/planner-map" target="_blank" rel="noopener noreferrer">QRマップでほかの撮影計画を見る</a>
+ </section>
 
  <section id="star-trails" hidden>
   <h2>星の軌跡のイメージ（360°）</h2>
@@ -2722,7 +2731,31 @@ window.SidekickShareViewer.currentShareUrl = currentShareUrl;
 window.SidekickShareViewer.v2Title = v2Title;
 window.SidekickShareViewer.v2MapPlan = v2MapPlan;
 
+/* QRマップの中心（Human 決定 2026-11-06、§76 の 9、検証 branch、Human 未確定）。
+   Viewer は公開範囲を知らない（fragment に公開範囲は無い）ので、一般公開・限定公開・非公開を同じに扱う。
+   座標を URL に載せない：href は固定のまま。押した瞬間に緯度・経度・時刻だけを同じ origin の
+   localStorage に置き、地図が読んで消す（地図側の map-core.js の parseCenterHandoff、60 秒で無効）。
+   縮尺は地図側の定数。計画の中身も fragment も置かない。通信はしない。失敗しても地図は既定の位置で開く。 */
+const QR_MAP_CENTER = {key: "sidekickPlannerQrMapCenterV1"};
+const qrMapLink = $("qr-map-link");
+let qrMapCenter = null;
+function rememberQrMapCenter(lat, lon) {
+  const valid = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+  qrMapCenter = valid ? {lat: lat, lon: lon} : null;
+}
+function handOffQrMapCenter() {
+  try {
+    if (qrMapCenter === null) { localStorage.removeItem(QR_MAP_CENTER.key); return; }
+    localStorage.setItem(QR_MAP_CENTER.key, JSON.stringify({lat: qrMapCenter.lat, lon: qrMapCenter.lon, at: Date.now()}));
+  } catch (error) {
+    /* 置けなくても既定の位置で地図は開く */
+  }
+}
+qrMapLink.addEventListener("click", handOffQrMapCenter);
+qrMapLink.addEventListener("auxclick", handOffQrMapCenter);
+
 function clearAll() {
+  qrMapCenter = null;                               /* 表示していない計画の地点を地図へ渡さない */
   $("title").textContent = "共有された撮影計画";
   for (const id of ["when", "star-trails", "summary", "composition", "map", "open-map", "primary", "detail", "share-page"]) {
     $(id).hidden = true;
@@ -2830,6 +2863,7 @@ async function show() {
       /* v2（太陽・月 / 星景 / 星の軌跡）: 前の表示を消してから描く（v1 の構図イメージ・ターゲット詳細を残さない） */
       clearAll();
       renderV2(plan);
+      rememberQrMapCenter(plan.wire.o.x, plan.wire.o.y);
       renderShare();
       setStatus("撮影計画を読み込みました。", true);
       reportActivity("share_viewed", raw, {});
@@ -2857,6 +2891,7 @@ async function show() {
     else renderComposition(plan, null, null);          /* まず schematic。稜線と建物の形は後から重ねる */
     renderMap(plan);
     renderGoogleMaps(plan);
+    rememberQrMapCenter(plan.observer_latitude_deg, plan.observer_longitude_deg);
     renderList($("primary-fields"), SPEC.primary_fields, plan);
     if (plan.view) appendRows($("primary-fields"), viewDetailRows(plan));
     renderList($("detail-fields"), SPEC.detail_fields, plan);

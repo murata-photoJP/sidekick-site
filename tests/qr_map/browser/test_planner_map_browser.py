@@ -31,7 +31,7 @@ MANIFEST = json.loads(Path(MANIFEST_PATH).read_text(encoding="utf-8"))
 PLANS = {p["key"]: p for p in MANIFEST["plans"]}
 VISIBLE = [p for p in MANIFEST["plans"] if p["category"] == "visible"]
 HIDDEN = [p for p in MANIFEST["plans"] if p["category"] != "visible"]
-VIEWER_SHA256 = "b73c264a799401d7f6b88c9b5c09029754240826c65646d30b181f8cf9c9fa56"  # 配置済み Viewer（変更しない）
+VIEWER_SHA256 = "21510d7adb140b22155797fcf303f4e5073c39ee2c1ac3d588783835b4bf8ecd"  # この branch の Viewer（Planner master c9b21d5c7 の share_viewer.html、QRマップの入口あり）。本番の配置ではない
 PNG_1X1 = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
@@ -271,7 +271,7 @@ def test_22_empty_area(browser):
     goto_map(page)
     set_view(page, 30.0, 150.0, 9)
     assert page.locator("#pm-status").get_attribute("data-kind") == "empty"
-    assert "まだありません" in page.locator("#pm-status").inner_text()
+    assert "まだ掲載がありません" in page.locator("#pm-status").inner_text()
     context.close()
 
 
@@ -598,6 +598,221 @@ def test_53_cue_never_blocks_and_disappears_after_first_selection(browser):
     page.locator("#pm-panel-close").click()
     page.wait_for_timeout(300)
     assert not cue.is_visible()                                                 # 一度選んだら、この page では出さない
+    context.close()
+
+
+# ---- HD-PLANNERQRMAPENTRY-001: hash の受け渡しと案内 ---------------------------------------------------
+UNAVAILABLE_TITLE = "この計画は表示できません"
+UNAVAILABLE_LINE = "掲載終了・期限切れ・撮影日が過去の可能性があります。"
+
+
+def goto_hash(page, hash_text):
+    page.goto(BASE + "/planner-map" + hash_text)
+    page.wait_for_function("() => window.PlannerMap && window.PlannerMap.map")
+    settle(page)
+
+
+def map_view(page):
+    return page.evaluate("() => { const m = window.PlannerMap.map, c = m.getCenter(); return [c.lat, c.lng, m.getZoom()]; }")
+
+
+def plan_hash(plan, z=13):
+    return f"#lat={plan['lat']}&lon={plan['lon']}&z={z}&plan={plan['plan_id']}"
+
+
+def past_tile_route(page, plan_id):
+    """tile の応答のうち、1 件の t_d だけを過去にする（seed は未来の計画なので）。"""
+    def handler(route):
+        res = route.fetch()
+        data = res.json()
+        for p in data["plans"]:
+            if p["plan_id"] == plan_id:
+                p["t_d"] = "2020-01-02T03:04:05Z"
+        route.fulfill(response=res, body=json.dumps(data))
+    page.route("**/api/qr-map?op=tile*", handler)
+
+
+def test_61_hash_sets_the_view_and_invalid_values_use_the_initial_view(browser):
+    context, page, rec = new_page(browser)
+    goto_hash(page, "#lat=36.5&lon=139.25&z=11")
+    assert map_view(page) == [36.5, 139.25, 11]
+    goto_hash(page, "#lat=36.5&lon=139.25&z=99")   # goto は同じ document の hash 変更（hashchange）
+    assert map_view(page)[2] == 18
+    for bad in ("#lat=999&lon=139.25&z=11", "#lat=NaN&lon=139.25&z=11", "#lat=36.5&z=11"):
+        context2, page2, _ = new_page(browser)
+        goto_hash(page2, bad)
+        assert map_view(page2)[2] == 8, bad        # INITIAL_VIEW
+        assert page2.locator("#pm-panel").is_hidden(), bad
+        context2.close()
+    assert rec.ops("open") == []
+    context.close()
+
+
+def test_62_hashchange_moves_the_map_without_open(browser):
+    context, page, rec = new_page(browser)
+    goto_map(page)
+    assert map_view(page)[2] == 8
+    pearl = PLANS["pearl"]
+    page.evaluate("h => { location.hash = h; }", plan_hash(pearl))
+    settle(page)
+    assert map_view(page)[2] == 13
+    assert marker_for(page, pearl["plan_id"]).get_attribute("data-selected") == "true"
+    page.evaluate("() => { location.hash = ''; }")
+    settle(page)
+    assert map_view(page)[2] == 8
+    assert page.locator(".leaflet-marker-icon.pm-selected").count() == 0
+    assert rec.ops("open") == []
+    context.close()
+
+
+def test_63_hash_plan_highlights_only_and_never_opens(browser):
+    context, page, rec = new_page(browser)
+    pearl = PLANS["pearl"]
+    goto_hash(page, plan_hash(pearl))
+    m = marker_for(page, pearl["plan_id"])
+    assert m.get_attribute("data-selected") == "true"
+    assert "pm-selected" in m.get_attribute("class")
+    assert page.locator("#pm-panel").is_hidden()
+    assert page.locator(".pm-detail").count() == 0
+    # 再描画（pan）でも強調を保ち、open しない
+    page.evaluate("() => window.PlannerMap.map.panBy([20, 10], {animate: false})")
+    settle(page)
+    assert marker_for(page, pearl["plan_id"]).get_attribute("data-selected") == "true"
+    assert rec.ops("open") == []
+    # 人が押したときだけ open
+    marker_for(page, pearl["plan_id"]).click()
+    page.wait_for_selector(".pm-detail")
+    assert len(rec.ops("open")) == 1
+    context.close()
+
+
+def test_64_past_plan_shows_notice_and_button_only_then_shows_past(browser):
+    context, page, rec = new_page(browser)
+    kyoto = PLANS["trails-kyoto"]
+    past_tile_route(page, kyoto["plan_id"])
+    goto_hash(page, plan_hash(kyoto))
+    assert page.locator(".pm-panel-title").inner_text() == "この計画の撮影日は過ぎています"
+    button = page.locator("button.pm-plan-action")
+    assert button.inner_text() == "過去も表示"
+    assert marker_for(page, kyoto["plan_id"]).count() == 0       # 押すまで過去は出さない
+    assert page.locator("#pm-past-notice").is_hidden()
+    button.click()
+    settle(page)
+    assert marker_for(page, kyoto["plan_id"]).get_attribute("data-selected") == "true"
+    assert page.locator("#pm-past-notice").is_visible()
+    assert page.locator("#pm-panel").is_hidden()
+    assert page.locator("input[name='pm-period'][value='past']").is_checked()
+    assert rec.ops("open") == []
+    context.close()
+
+
+@pytest.mark.parametrize("key", ["expired-tokyo", "unpublished-nagoya", "removed-sendai"])
+def test_65_expired_unpublished_removed_plan_shows_notice(browser, key):
+    context, page, rec = new_page(browser)
+    plan = PLANS[key]
+    goto_hash(page, plan_hash(plan))
+    assert page.locator(".pm-panel-title").inner_text() == UNAVAILABLE_TITLE
+    assert page.locator(".pm-line").inner_text() == UNAVAILABLE_LINE
+    assert page.locator("button.pm-plan-action").count() == 0
+    assert rec.ops("open") == []
+    context.close()
+
+
+def test_66_unknown_plan_shows_notice_and_invalid_plan_shows_nothing(browser):
+    context, page, rec = new_page(browser)
+    goto_hash(page, "#lat=35.418&lon=138.87&z=13&plan=" + "0" * 32)
+    assert page.locator(".pm-panel-title").inner_text() == UNAVAILABLE_TITLE
+    assert page.locator(".leaflet-marker-icon").count() >= 1      # 地図の計画は通常どおり出る
+    assert page.locator(".leaflet-marker-icon.pm-selected").count() == 0
+    page.locator("#pm-panel-close").click()
+    context2, page2, rec2 = new_page(browser)
+    goto_hash(page2, "#lat=35.418&lon=138.87&z=13&plan=NOT-A-PLAN")
+    assert page2.locator("#pm-panel").is_hidden()
+    assert map_view(page2)[2] == 13
+    assert rec.ops("open") == [] and rec2.ops("open") == []
+    context2.close()
+    context.close()
+
+
+def test_67_plan_is_not_judged_until_the_tiles_are_read(browser):
+    context, page, rec = new_page(browser, 1920, 1080)
+    pearl = PLANS["pearl"]
+    goto_hash(page, f"#lat={pearl['lat']}&lon={pearl['lon']}&z=5&plan={pearl['plan_id']}")   # 引きすぎて tile を取らない
+    assert page.locator("#pm-panel").is_hidden()
+    assert page.locator("#pm-status").get_attribute("data-kind") == "hint"
+    set_view(page, pearl["lat"], pearl["lon"], 13)                                            # 拡大すると判定する
+    assert marker_for(page, pearl["plan_id"]).get_attribute("data-selected") == "true"
+    # 取得に失敗したときは「表示できません」と言わない
+    context2, page2, _ = new_page(browser)
+    page2.route("**/api/qr-map?op=tile*", lambda route: route.fulfill(status=500, body="{}"))
+    goto_hash(page2, plan_hash(pearl))
+    assert page2.locator("#pm-status").get_attribute("data-kind") == "error"
+    assert page2.locator("#pm-panel").is_hidden()
+    page2.unroute("**/api/qr-map?op=tile*")
+    page2.locator("button.pm-retry").click()
+    settle(page2)
+    assert marker_for(page2, pearl["plan_id"]).get_attribute("data-selected") == "true"
+    context2.close()
+    assert rec.ops("open") == []
+    context.close()
+
+
+def test_68_filtered_out_plan_offers_reset(browser):
+    context, page, rec = new_page(browser)
+    goto_map(page)
+    page.locator("#pm-filter-toggle").click()
+    page.locator("input[type='checkbox'][value='other']").uncheck()
+    page.locator("button.pm-filter-done").click()
+    kyoto = PLANS["trails-kyoto"]                                # 星の軌跡 = 「その他」
+    page.evaluate("h => { location.hash = h; }", plan_hash(kyoto))
+    settle(page)
+    assert page.locator(".pm-panel-title").inner_text() == "この計画は、いまの絞り込みでは表示されません"
+    page.locator("button.pm-plan-action").click()
+    settle(page)
+    assert marker_for(page, kyoto["plan_id"]).get_attribute("data-selected") == "true"
+    assert rec.ops("open") == []
+    context.close()
+
+
+def test_69_no_listings_at_all_shows_guidance(browser):
+    context, page, rec = new_page(browser)
+    def empty(route):
+        q = parse_qs(urlparse(route.request.url).query)
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(
+            {"z": int(q["z"][0]), "x": int(q["x"][0]), "y": int(q["y"][0]), "truncated": False, "count": 0, "plans": []}))
+    page.route("**/api/qr-map?op=tile*", empty)
+    goto_map(page)
+    status = page.locator("#pm-status")
+    assert status.get_attribute("data-kind") == "empty"
+    assert "まだ掲載がありません" in status.inner_text()
+    assert page.locator(".leaflet-marker-icon").count() == 0
+    context.close()
+
+
+def test_70_report_link_contains_only_the_plan_id(browser):
+    context, page, rec = new_page(browser)
+    pearl = PLANS["pearl"]
+    goto_hash(page, plan_hash(pearl))
+    assert page.locator("a.pm-report").count() == 0              # 詳細を開くまで出さない
+    marker_for(page, pearl["plan_id"]).click()
+    page.wait_for_selector(".pm-detail")
+    link = page.locator(".pm-detail a.pm-report")
+    assert link.inner_text() == "不適切な掲載を報告"
+    href = link.get_attribute("href")
+    u = urlparse(href)
+    assert u.scheme == "mailto" and u.path == "murata@mbg.nifty.com"
+    assert parse_qs(u.query) == {"subject": ["plan_id=" + pearl["plan_id"]], "body": ["plan_id=" + pearl["plan_id"]]}
+    assert pearl["fragment"] not in href and str(pearl["lat"]) not in href
+    assert rec.blocked == []
+    context.close()
+
+
+def test_71_title_has_no_dev_label_and_page_stays_noindex(browser):
+    context, page, rec = new_page(browser)
+    goto_map(page)
+    assert "開発版" not in page.title()
+    assert page.locator("meta[name='robots']").get_attribute("content") == "noindex, nofollow"
+    assert page.locator("meta[name='referrer']").get_attribute("content") == "no-referrer"
     context.close()
 
 

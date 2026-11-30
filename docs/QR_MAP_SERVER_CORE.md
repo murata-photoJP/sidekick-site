@@ -85,9 +85,15 @@ body 8 KB、応答は `no-store`（tile 以外）・`X-Robots-Tag: noindex`。IP
 ## 7. lifecycle
 
 - active = `state == published && now < expires_at`（expired は state にしない）
-- open で `last_activity_at = now`, `expires_at = now + 180 日`（前回から 24 時間未満なら書かない）
-- 物理削除: `delete_after = (unpublish / removed の時刻 | expires_at) + 30 日`。`deleteEligible()` が
+- 期限は暦の 6 か月（UTC。`lifecycle.add6`。移った先の月に同じ日が無ければ末日）。HD-PLANNERQRMAPRETENTION-001（R11）
+- publish で `expires_at = add6(published_at)`, `delete_after = expires_at`（余裕なし）
+- open（active のときだけ）で `T = add6(now)`。`T > expires_at` のときだけ `expires_at = T + 24 時間`, `delete_after = expires_at`,
+  `last_activity_at = now` を書く。時刻は transaction の中で取る
+- unpublish: 期限切れには書かず `{ state: "expired", changed: false }` を返す。それ以外は `delete_after = now + 30 日`
+- removeByOperator: 期限切れでは `delete_after = min(今の値, now + 30 日)`（`state_changed_at` は書かない）。それ以外は `now + 30 日`
+- 物理削除: published は `expires_at` から（猶予 0）、unpublished / removed は 30 日後。`deleteEligible()` が
   `delete_after <= now` を上限付きで消す。**cron への配線は後続 Gate。**
+- publish の `consent_version` は `qr-map-consent/2` だけを受ける（HD-PLANNERQRMAPSCOPE-001）
 
 ## 8. 誤接続の防止
 

@@ -49,6 +49,7 @@ const conn = getQrMapFirestore();
 const store = createStore(conn);
 const { db } = conn;
 const T0 = Date.UTC(2026, 9, 5, 12, 0, 0);
+const EXPIRES0 = Date.UTC(2027, 3, 5, 12, 0, 0);   // T0 に公開した計画の期限（暦の 6 か月）
 let keySeq = 0;
 const newKey = () => "idem-key-" + String(++keySeq).padStart(8, "0") + "-" + tokens.newPlanId();
 
@@ -64,7 +65,7 @@ async function rejects(promise, code) {
   await assert.rejects(promise, (error) => error instanceof QrMapError && error.code === code);
 }
 async function publish(fragment = GV1, extra = {}) {
-  return store.publish({ fragment, idempotencyKey: newKey(), consentVersion: "qr-map-consent/1", nowMs: T0, ...extra });
+  return store.publish({ fragment, idempotencyKey: newKey(), consentVersion: "qr-map-consent/2", nowMs: T0, ...extra });
 }
 
 test.beforeEach(async () => { await clearDb(); });
@@ -80,7 +81,7 @@ test("1 / 18: 実 SharePlan を publish → 保存される。snapshot は fragm
   assert.match(r.plan_id, tokens.PLAN_ID_RE);
   assert.match(r.manage_token, tokens.MANAGE_TOKEN_RE);
   assert.equal(r.replayed, false);
-  assert.equal(r.expires_at, new Date(T0 + 180 * DAY_MS).toISOString());
+  assert.equal(r.expires_at, new Date(EXPIRES0).toISOString());
   const doc = await planDoc(r.plan_id);
   assert.equal(doc.schema, "qr_map_plan/1");
   assert.equal(doc.snapshot.fragment, GV1);
@@ -108,9 +109,13 @@ test("2〜8: 壊れた fragment・未知 field・未対応 version / genre・大
   assert.equal(all.size, 0);
 });
 
-test("9: consent_version が無い・未知なら拒否", async () => {
+test("9: consent_version が無い・未知・consent/1 なら拒否（consent/2 だけ受ける）", async () => {
   await rejects(publish(GV1, { consentVersion: undefined }), "CONSENT_REQUIRED");
   await rejects(publish(GV1, { consentVersion: "qr-map-consent/0" }), "CONSENT_REQUIRED");
+  await rejects(publish(GV1, { consentVersion: "qr-map-consent/1" }), "CONSENT_REQUIRED");
+  assert.ok((await db.collection(CONSTANTS.COLLECTION_PLANS).get()).empty);
+  const r = await publish(GV1, { consentVersion: "qr-map-consent/2" });
+  assert.equal((await planDoc(r.plan_id)).consent_version, "qr-map-consent/2");
 });
 
 test("10: circuit breaker（QR_MAP_PUBLISH_ENABLED が true 以外）なら publish だけ止まる。読む・取り消すは動く", async () => {
@@ -138,7 +143,7 @@ test("10b: 1 日の公開件数の上限（global circuit breaker）", async () 
 
 test("11 / 12: raw manage_token と raw idempotency_key はどこにも保存されない（SHA-256 だけ）", async () => {
   const key = newKey();
-  const r = await store.publish({ fragment: GV1, idempotencyKey: key, consentVersion: "qr-map-consent/1", nowMs: T0 });
+  const r = await store.publish({ fragment: GV1, idempotencyKey: key, consentVersion: "qr-map-consent/2", nowMs: T0 });
   assert.equal(Buffer.from(r.manage_token, "base64url").length, 32);
   const dump = [];
   for (const name of [CONSTANTS.COLLECTION_PLANS, CONSTANTS.COLLECTION_IDEMPOTENCY, CONSTANTS.COLLECTION_COUNTERS]) {
@@ -171,7 +176,7 @@ test("13〜15: unpublish は正しい token だけ。不一致は存在を漏ら
 
 test("16: 同じ idempotency_key の再送は PublicPlan を増やさない（token は出し直し、旧 token は無効）", async () => {
   const key = newKey();
-  const args = { fragment: GV1, idempotencyKey: key, consentVersion: "qr-map-consent/1", nowMs: T0 };
+  const args = { fragment: GV1, idempotencyKey: key, consentVersion: "qr-map-consent/2", nowMs: T0 };
   const a = await store.publish(args);
   const [b, c] = await Promise.all([store.publish({ ...args, nowMs: T0 + 10 }), store.publish({ ...args, nowMs: T0 + 20 })]);
   assert.equal(b.plan_id, a.plan_id);
@@ -196,7 +201,7 @@ test("17: 同じ fragment でも別の idempotency_key なら別の PublicPlan�
   assert.equal((await planDoc(a.plan_id)).snapshot.payload_sha256, (await planDoc(b.plan_id)).snapshot.payload_sha256);
 });
 
-test("19 / 21: 詳細を開くと元の fragment を返し、掲載期限を activity + 180 日に延ばす", async () => {
+test("19 / 21: 詳細を開くと元の fragment を返し、掲載期限を add6(activity) + 24 時間に延ばす（R11）", async () => {
   const r = await publish();
   const t1 = T0 + 10 * DAY_MS;
   const detail = await store.openDetail({ planId: r.plan_id, nowMs: t1 });
@@ -206,23 +211,212 @@ test("19 / 21: 詳細を開くと元の fragment を返し、掲載期限を act
   assert.equal(detail.owner, undefined);
   const doc = await planDoc(r.plan_id);
   assert.equal(lifecycle.toMs(doc.last_activity_at), t1);
-  assert.equal(lifecycle.toMs(doc.expires_at), t1 + 180 * DAY_MS);
+  assert.equal(lifecycle.toMs(doc.expires_at), lifecycle.add6(t1) + DAY_MS);
+  assert.equal(lifecycle.toMs(doc.delete_after), lifecycle.toMs(doc.expires_at));
   assert.equal(lifecycle.toMs(doc.delete_after), lifecycle.deletionEligibleAtMs(doc));
 });
 
-test("22: 24 時間以内の再オープンでは書き込まない", async () => {
+test("22: add6(now) が今の期限を超えないあいだは書き込まない（R11）", async () => {
   const r = await publish();
   const t1 = T0 + 2 * DAY_MS;
   await store.openDetail({ planId: r.plan_id, nowMs: t1 });
-  await store.openDetail({ planId: r.plan_id, nowMs: t1 + DAY_MS - 1 });
-  assert.equal(lifecycle.toMs((await planDoc(r.plan_id)).last_activity_at), t1);
-  await store.openDetail({ planId: r.plan_id, nowMs: t1 + DAY_MS });
-  assert.equal(lifecycle.toMs((await planDoc(r.plan_id)).last_activity_at), t1 + DAY_MS);
+  const written = await planDoc(r.plan_id);
+  await store.openDetail({ planId: r.plan_id, nowMs: t1 + DAY_MS });       // T == expires_at（ちょうど 24 時間の余裕を使い切る）
+  assert.deepEqual(await planDoc(r.plan_id), written);
+  await store.openDetail({ planId: r.plan_id, nowMs: t1 + DAY_MS + 1 });   // T > expires_at
+  const next = await planDoc(r.plan_id);
+  assert.equal(lifecycle.toMs(next.last_activity_at), t1 + DAY_MS + 1);
+  assert.equal(lifecycle.toMs(next.expires_at), lifecycle.add6(t1 + DAY_MS + 1) + DAY_MS);
+});
+
+test("R11 境界: 期限の 1 ms 前の閲覧は延長する。ちょうどは 404 で書かない", async () => {
+  const a = await publish();
+  await store.openDetail({ planId: a.plan_id, nowMs: EXPIRES0 - 1 });
+  assert.equal(lifecycle.toMs((await planDoc(a.plan_id)).expires_at), lifecycle.add6(EXPIRES0 - 1) + DAY_MS);
+  const b = await publish();
+  const before = await planDoc(b.plan_id);
+  await rejects(store.openDetail({ planId: b.plan_id, nowMs: EXPIRES0 }), "NOT_FOUND");
+  assert.deepEqual(await planDoc(b.plan_id), before);
+});
+
+test("R11: 月末の切り捨てで単調にならない例でも、期限は縮まない", async () => {
+  const first = Date.UTC(2026, 7, 29, 23);
+  const second = Date.UTC(2026, 7, 31, 0);
+  const r = await publish(GV1, { nowMs: first });
+  await store.openDetail({ planId: r.plan_id, nowMs: first + 1 });
+  const before = lifecycle.toMs((await planDoc(r.plan_id)).expires_at);
+  await store.openDetail({ planId: r.plan_id, nowMs: second });
+  assert.equal(lifecycle.toMs((await planDoc(r.plan_id)).expires_at), before);
+});
+
+test("期限切れの unpublish: 書き込まず expired を返す。HTTP も 200。token 不一致は NOT_FOUND のまま", async () => {
+  const r = await publish();
+  const before = await planDoc(r.plan_id);
+  await rejects(store.unpublish({ planId: r.plan_id, manageToken: tokens.newManageToken(), nowMs: EXPIRES0 }), "NOT_FOUND");
+  const out = await store.unpublish({ planId: r.plan_id, manageToken: r.manage_token, nowMs: EXPIRES0 });
+  assert.deepEqual(out, { plan_id: r.plan_id, state: "expired", changed: false });
+  assert.deepEqual(await planDoc(r.plan_id), before);
+  // 期限の 1 ms 前は、今のとおり取り下げて +30 日
+  const live = await publish();
+  const un = await store.unpublish({ planId: live.plan_id, manageToken: live.manage_token, nowMs: EXPIRES0 - 1 });
+  assert.deepEqual(un, { plan_id: live.plan_id, state: "unpublished", changed: true });
+  const doc = await planDoc(live.plan_id);
+  assert.equal(lifecycle.toMs(doc.delete_after), EXPIRES0 - 1 + 30 * DAY_MS);
+  assert.equal(lifecycle.toMs(doc.state_changed_at), EXPIRES0 - 1);
+  // 実時間で期限切れの計画を HTTP で取り下げる
+  const old = await publish(GV1, { nowMs: Date.now() - 200 * DAY_MS });
+  const res = await http("POST", "unpublish", { plan_id: old.plan_id, manage_token: old.manage_token });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, { plan_id: old.plan_id, state: "expired", changed: false });
+  assert.equal((await http("POST", "open", { plan_id: old.plan_id })).statusCode, 404);
+});
+
+test("取り下げ後の閲覧では延びない。取り下げの削除は期限と関係なく 30 日後（state が優先）", async () => {
+  const r = await publish();
+  const at = EXPIRES0 - DAY_MS;
+  await store.unpublish({ planId: r.plan_id, manageToken: r.manage_token, nowMs: at });
+  const before = await planDoc(r.plan_id);
+  await rejects(store.openDetail({ planId: r.plan_id, nowMs: at + 1000 }), "NOT_FOUND");
+  assert.deepEqual(await planDoc(r.plan_id), before);
+  assert.equal((await store.deleteEligible({ nowMs: at + 30 * DAY_MS - 1 })).plans, 0);
+  assert.ok(await planDoc(r.plan_id), "期限を過ぎても、取り下げから 30 日は残る");
+  assert.equal((await store.deleteEligible({ nowMs: at + 30 * DAY_MS })).plans, 1);
+});
+
+test("removeByOperator: active は今のとおり +30 日。期限切れは延ばさず、次の cleanup で消える", async () => {
+  const live = await publish();
+  await store.removeByOperator({ planId: live.plan_id, nowMs: T0 + DAY_MS });
+  const liveDoc = await planDoc(live.plan_id);
+  assert.equal(lifecycle.toMs(liveDoc.state_changed_at), T0 + DAY_MS);
+  assert.equal(lifecycle.toMs(liveDoc.delete_after), T0 + 31 * DAY_MS);
+
+  const expired = await publish();
+  const R = EXPIRES0 + DAY_MS;
+  await store.removeByOperator({ planId: expired.plan_id, nowMs: R });
+  const doc = await planDoc(expired.plan_id);
+  assert.equal(doc.state, "removed");
+  assert.equal(lifecycle.toMs(doc.delete_after), EXPIRES0, "保存を延ばさない");
+  const report = await store.cleanupEligible({ nowMs: R });
+  assert.equal(await planDoc(expired.plan_id), null, "cleanup の導出時刻でも延びない: " + JSON.stringify(report));
+});
+
+test("removeByOperator: 古い document（期限 + 30 日の delete_after）の期限切れでは、min で近い方を保つ", async () => {
+  const stored = EXPIRES0 + 30 * DAY_MS;
+  const a = await publish();
+  await db.collection(CONSTANTS.COLLECTION_PLANS).doc(a.plan_id).update({ delete_after: admin.firestore.Timestamp.fromMillis(stored) });
+  await store.removeByOperator({ planId: a.plan_id, nowMs: EXPIRES0 + DAY_MS });   // 今 + 30 日 = 期限 + 31 日 → 今の値のまま
+  assert.equal(lifecycle.toMs((await planDoc(a.plan_id)).delete_after), stored);
+  const b = await publish();
+  await db.collection(CONSTANTS.COLLECTION_PLANS).doc(b.plan_id).update({ delete_after: admin.firestore.Timestamp.fromMillis(EXPIRES0 + 400 * DAY_MS) });
+  await store.removeByOperator({ planId: b.plan_id, nowMs: EXPIRES0 + DAY_MS });   // 今の値が遠い → 今 + 30 日
+  assert.equal(lifecycle.toMs((await planDoc(b.plan_id)).delete_after), EXPIRES0 + 31 * DAY_MS);
+  assert.equal((await store.deleteEligible({ nowMs: stored - 1 })).plans, 0);
+  assert.equal((await store.deleteEligible({ nowMs: stored })).plans, 1);
+  assert.ok(await planDoc(b.plan_id));
+  assert.equal((await store.deleteEligible({ nowMs: EXPIRES0 + 31 * DAY_MS })).plans, 1);
+});
+
+// transaction の callback を 1 回やり直させる（ABORTED は SDK の再試行の対象。1 回目の書き込みは捨てられる）
+function retryingStore(clock, seen) {
+  const dbOnce = new Proxy(db, {
+    get(target, key) {
+      if (key !== "runTransaction") { const v = target[key]; return typeof v === "function" ? v.bind(target) : v; }
+      return (fn) => {
+        let attempt = 0;
+        return target.runTransaction(async (tx) => {
+          attempt += 1;
+          seen.attempts = attempt;
+          const out = await fn(tx);
+          if (attempt === 1) throw Object.assign(new Error("forced retry"), { code: 10 });
+          return out;
+        });
+      };
+    }
+  });
+  return createStore({ db: dbOnce, Timestamp: conn.Timestamp, clock });
+}
+
+test("transaction の再試行: 期限の直前に始まり直後に再試行された open は延長せず 404。時刻は再試行ごとに取り直す", async () => {
+  const r = await publish();
+  const before = await planDoc(r.plan_id);
+  const times = [EXPIRES0 - 1, EXPIRES0 + 1];
+  const seen = {};
+  const retrying = retryingStore(() => times.shift(), seen);
+  await rejects(retrying.openDetail({ planId: r.plan_id }), "NOT_FOUND");
+  assert.equal(seen.attempts, 2, "再試行が起きていない");
+  assert.equal(times.length, 0);
+  assert.deepEqual(await planDoc(r.plan_id), before);
+});
+
+test("transaction の再試行: 再試行のあとの時刻で書く", async () => {
+  const r = await publish();
+  const times = [T0 + DAY_MS, T0 + 2 * DAY_MS];
+  const seen = {};
+  const retrying = retryingStore(() => times.shift(), seen);
+  await retrying.openDetail({ planId: r.plan_id });
+  assert.equal(seen.attempts, 2);
+  const doc = await planDoc(r.plan_id);
+  assert.equal(lifecycle.toMs(doc.last_activity_at), T0 + 2 * DAY_MS);
+  assert.equal(lifecycle.toMs(doc.expires_at), lifecycle.add6(T0 + 2 * DAY_MS) + DAY_MS);
+});
+
+test("transaction の再試行: 期限の直前に始まり直後に再試行された unpublish は expired で書かない", async () => {
+  const r = await publish();
+  const before = await planDoc(r.plan_id);
+  const times = [EXPIRES0 - 1, EXPIRES0 + 1];
+  const retrying = retryingStore(() => times.shift(), {});
+  const out = await retrying.unpublish({ planId: r.plan_id, manageToken: r.manage_token });
+  assert.equal(out.state, "expired");
+  assert.deepEqual(await planDoc(r.plan_id), before);
+});
+
+test("cleanup の競合: 読み込みと削除の間に延長された計画は消さない（lastUpdateTime）", async () => {
+  const r = await publish();
+  // cleanup の query（where → orderBy → limit → get）の結果が返った直後に、別の処理が open で延長する
+  const wrapQuery = (q, afterGet) => new Proxy(q, {
+    get(target, key) {
+      if (key === "orderBy" || key === "limit" || key === "where") return (...a) => wrapQuery(target[key](...a), afterGet);
+      if (key === "get") return async () => { const snap = await target.get(); await afterGet(); return snap; };
+      const v = target[key];
+      return typeof v === "function" ? v.bind(target) : v;
+    }
+  });
+  let raced = false;
+  const racing = async () => {
+    if (raced) return;
+    raced = true;
+    await store.openDetail({ planId: r.plan_id, nowMs: EXPIRES0 - 1 });   // 時計のずれで、まだ期限内と判定した open
+  };
+  const dbRacing = new Proxy(db, {
+    get(target, key) {
+      if (key === "collection") {
+        return (name) => {
+          const col = target.collection(name);
+          return name === CONSTANTS.COLLECTION_PLANS ? wrapQuery(col, racing) : col;
+        };
+      }
+      const v = target[key];
+      return typeof v === "function" ? v.bind(target) : v;
+    }
+  });
+  const report = await createStore({ db: dbRacing, Timestamp: conn.Timestamp }).cleanupEligible({ nowMs: EXPIRES0 });
+  assert.equal(raced, true);
+  assert.equal(report.conflicts, 1, JSON.stringify(report));
+  assert.equal(report.deleted.plans, 0);
+  assert.ok(lifecycle.toMs((await planDoc(r.plan_id)).expires_at) > EXPIRES0);
+});
+
+test("タイルの取得は期限を変えない（閲覧に数えない）", async () => {
+  const r = await publish();
+  const before = await planDoc(r.plan_id);
+  const [z, x, y] = before.tiles.z10.split("/");
+  await store.getTile({ z, x, y, nowMs: T0 + DAY_MS });
+  assert.deepEqual(await planDoc(r.plan_id), before);
 });
 
 test("20 / 25: 期限切れは詳細も Map も返さない（state は published のまま = 導出条件）", async () => {
   const r = await publish();
-  const after = T0 + 180 * DAY_MS;
+  const after = EXPIRES0;
   await rejects(store.openDetail({ planId: r.plan_id, nowMs: after }), "NOT_FOUND");
   assert.equal((await planDoc(r.plan_id)).state, "published");
   const doc = await planDoc(r.plan_id);
@@ -268,7 +462,7 @@ test("27: 1 tile の件数には上限がある（超えたら truncated ＋ 件
   await rejects(store.getTile({ z: 10, x: 99999, y: 0, nowMs: T0 }), "INVALID_TILE");
 });
 
-test("28 / 29: 物理削除は unpublish / 期限切れから 30 日後だけ", async () => {
+test("28 / 29: 物理削除は unpublish から 30 日後、期限切れはすぐ（猶予 0）", async () => {
   const keep = await publish();
   const gone = await publish();
   await store.unpublish({ planId: gone.plan_id, manageToken: gone.manage_token, nowMs: T0 });
@@ -278,10 +472,10 @@ test("28 / 29: 物理削除は unpublish / 期限切れから 30 日後だけ", 
   assert.equal(res.plans, 1);
   assert.equal(await planDoc(gone.plan_id), null);
   assert.ok(await planDoc(keep.plan_id));
-  // 公開中のものは期限切れ（180 日）＋ 30 日まで残る
-  res = await store.deleteEligible({ nowMs: T0 + 210 * DAY_MS - 1 });
+  // 公開中のものは期限（暦の 6 か月）まで残り、期限ちょうどから消せる
+  res = await store.deleteEligible({ nowMs: EXPIRES0 - 1 });
   assert.equal(res.plans, 0);
-  res = await store.deleteEligible({ nowMs: T0 + 210 * DAY_MS });
+  res = await store.deleteEligible({ nowMs: EXPIRES0 });
   assert.equal(res.plans, 1);
 });
 
@@ -309,7 +503,7 @@ async function http(method, op, body, query = {}) {
 }
 
 test("live local smoke（HTTP 経由）: publish → tile → open（元の fragment）→ unpublish → 消える", async () => {
-  const pub = await http("POST", "publish", { fragment: GV1, idempotency_key: newKey(), consent_version: "qr-map-consent/1" });
+  const pub = await http("POST", "publish", { fragment: GV1, idempotency_key: newKey(), consent_version: "qr-map-consent/2" });
   assert.equal(pub.statusCode, 201, JSON.stringify(pub.body));
   const planId = pub.body.plan_id;
   const doc = await planDoc(planId);
@@ -340,10 +534,10 @@ async function withEnv(patch, fn) {
   }
 }
 
-test("G-5.1 cleanup: active は残す・期限切れ / 取り消しは猶予 30 日の後だけ削除・再実行は安全", async () => {
+test("G-5.1 cleanup: active は残す・期限切れはすぐ・取り消しは猶予 30 日の後だけ削除・再実行は安全", async () => {
   const active = await publish();
-  const expired = await publish(GV1, { nowMs: T0 - 200 * DAY_MS });           // 180 日前に期限切れ ＋ 20 日経過
-  const expiredGone = await publish(GV1, { nowMs: T0 - 220 * DAY_MS });       // 期限切れ ＋ 40 日経過
+  const almost = await publish(GV1, { nowMs: T0 - 170 * DAY_MS });            // 暦の 6 か月（181〜184 日）の手前
+  const expiredGone = await publish(GV1, { nowMs: T0 - 200 * DAY_MS });       // 期限切れ（猶予 0）
   const unpublished = await publish();
   const unpublishedGone = await publish(GV1, { nowMs: T0 - 40 * DAY_MS });
   await store.unpublish({ planId: unpublished.plan_id, manageToken: unpublished.manage_token, nowMs: T0 - 10 * DAY_MS });
@@ -352,7 +546,7 @@ test("G-5.1 cleanup: active は残す・期限切れ / 取り消しは猶予 30 
   assert.equal(report.deleted.plans, 2, JSON.stringify(report));
   assert.equal(report.malformed, 0);
   assert.ok(await planDoc(active.plan_id), "active は残る");
-  assert.ok(await planDoc(expired.plan_id), "期限切れ ＋ 猶予の途中は残る");
+  assert.ok(await planDoc(almost.plan_id), "期限の手前は残る");
   assert.ok(await planDoc(unpublished.plan_id), "取り消し ＋ 猶予の途中は残る");
   assert.equal(await planDoc(expiredGone.plan_id), null);
   assert.equal(await planDoc(unpublishedGone.plan_id), null);
@@ -416,7 +610,7 @@ test("G-5.1 circuit breaker: 公開だけを止める（tile・詳細・取り�
 });
 
 test("G-5.1 live local smoke（HTTP 経由・Cron endpoint）: publish → 詳細 → 取り消し → 猶予後に cleanup で削除", async () => {
-  const pub = await http("POST", "publish", { fragment: GV1, idempotency_key: newKey(), consent_version: "qr-map-consent/1" });
+  const pub = await http("POST", "publish", { fragment: GV1, idempotency_key: newKey(), consent_version: "qr-map-consent/2" });
   assert.equal(pub.statusCode, 201);
   const planId = pub.body.plan_id;
   assert.equal((await http("POST", "open", { plan_id: planId })).statusCode, 200);

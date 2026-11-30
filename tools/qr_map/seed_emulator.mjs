@@ -80,9 +80,9 @@ export async function seedEmulator({ baseUrl, manifestPath = process.env.PLANNER
     const idem = "seed-" + key + "-" + randomBytes(12).toString("hex");
     let r;
     if (category === "expired") {
-      r = await store.publish({ fragment, idempotencyKey: idem, consentVersion: "qr-map-consent/1", nowMs: Date.now() - 200 * DAY_MS });
+      r = await store.publish({ fragment, idempotencyKey: idem, consentVersion: "qr-map-consent/2", nowMs: Date.now() - 200 * DAY_MS });
     } else {
-      r = await postJson(baseUrl, "publish", { fragment, idempotency_key: idem, consent_version: "qr-map-consent/1" });
+      r = await postJson(baseUrl, "publish", { fragment, idempotency_key: idem, consent_version: "qr-map-consent/2" });
     }
     if (category === "unpublished") await postJson(baseUrl, "unpublish", { plan_id: r.plan_id, manage_token: r.manage_token });
     if (category === "removed") await store.removeByOperator({ planId: r.plan_id });

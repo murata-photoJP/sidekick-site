@@ -4,6 +4,7 @@
  *   - 計画は G-2 の GET tile だけで取る（画面を覆う data tile のみ。全件取得しない）
  *   - page 表示・pan・zoom・tile 取得・marker / group 表示・選択の強調では POST open を呼ばない
  *   - 計画を人が明示的に開いたときだけ POST open（= activity）。そこで初めて fragment を受け取る
+ *   - hash の #plan は強調するだけ。POST open を呼ばない（HD-PLANNERQRMAPENTRY-001）
  *   - 「計画を見る」は既存 Viewer（/share#fragment）へそのまま渡す
  *   - 地理院タイルは browser から直接取得し、出典を常に表示する。proxy / cache / preload をしない
  *   - 表示する文字は textContent だけ（受け取った文字列を HTML として解釈させない）
@@ -26,6 +27,19 @@
   var panelBody = document.getElementById("pm-panel-body");
   var panelClose = document.getElementById("pm-panel-close");
   var cueEl = document.getElementById("pm-cue");
+  // β1.05（P4 K-1）: 公開を受け付けていないときの帯。tile の応答の publishing だけで決める（新しい request は増やさない）
+  var closedEl = document.getElementById("pm-closed");
+  var publishing = "unknown";
+  function showPublishing(state) {
+    publishing = state;
+    if (!closedEl) return;
+    if (state === "closed") {
+      closedEl.textContent = core.PUBLISHING_CLOSED_NOTICE;
+      closedEl.hidden = false;
+    } else if (state === "open") {
+      closedEl.hidden = true;              // unknown（取得の失敗・古い server）のときは前の表示を変えない
+    }
+  }
 
   // First Action Cue（G-3.3）: pin が見えている間だけ出し、最初に pin を選んだら消す（この page を開いている間だけ。記憶しない）
   var cueDismissed = false;
@@ -136,8 +150,22 @@
     maxZoom: 18,
     attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>（国土地理院）に撮影計画の位置を追記して表示'
   }).addTo(map);
-  // 初期表示は map-core の INITIAL_VIEW（関東〜中部。MVP の暫定。開いた瞬間に撮影計画の pin が見える範囲）
-  map.setView(core.INITIAL_VIEW.center, core.INITIAL_VIEW.zoom);
+  // 初期表示は hash の位置。無い・不正なら map-core の INITIAL_VIEW（関東〜中部。MVP の暫定。開いた瞬間に撮影計画の pin が見える範囲）
+  var initialHash = core.parseMapHash(location.hash);
+  var pendingPlanId = initialHash.plan;   // #plan の計画。tile の結果が出たら判定する（open しない）
+  // Viewer からの中心（URL に載らない。読んだら必ず消す）。hash があれば hash を優先する
+  var handoffView = null;
+  try {
+    var handoffText = window.localStorage.getItem(core.CENTER_HANDOFF_KEY);
+    if (handoffText !== null) {
+      window.localStorage.removeItem(core.CENTER_HANDOFF_KEY);
+      handoffView = core.parseCenterHandoff(handoffText, Date.now());
+    }
+  } catch (error) {
+    handoffView = null;   // storage が使えなくても地図は既定の位置で開く
+  }
+  var initialView = initialHash.view || handoffView || core.INITIAL_VIEW;
+  map.setView(initialView.center, initialView.zoom);
 
   var markerLayer = L.layerGroup().addTo(map);
 
@@ -202,7 +230,9 @@
       var truncatedCount = 0;
       results.forEach(function (r) { if (r.truncated) truncatedCount += r.count - r.plans.length; });
       lastResult = { plans: core.uniquePlans(results.map(function (r) { return r.plans; })), truncatedCount: truncatedCount, bounds: b };
+      showPublishing(core.publishingState(results));
       applyFilter();
+      resolvePendingPlan();
     }, function () {
       if (seq !== requestSeq) return;
       lastResult = null;
@@ -235,7 +265,7 @@
     } else if (Filter.customPastState(filterState, Date.now()) === "all") {
       setStatus("empty", Filter.CUSTOM_ALL_PAST_HINT);   // 自動で「過去を見る」には切り替えない
     } else if (visible === 0 && lastResult.plans.length === 0) {
-      setStatus("empty", "この範囲には、公開された撮影計画はまだありません。");
+      setStatus("empty", publishing === "closed" ? core.PUBLISHING_CLOSED_EMPTY : "この範囲には、まだ掲載がありません。");
     } else if (visible === 0) {
       setStatus("empty", "この範囲には、選んだ条件に合う撮影計画はありません。");
     } else {
@@ -452,6 +482,7 @@
       var m = L.marker([g.lat, g.lon], { icon: markerIcon(g.plans), title: label, alt: label, keyboard: true, riseOnHover: true });
       m.on("click", function () {
         cueDismissed = true;
+        pendingPlanId = null;
         updateCue();
         if (count === 1) { lastGroup = null; openDetail(g.plans[0].plan_id, [g.lat, g.lon]); } // 人が 1 件を選んだ = 明示的に開く
         else showGroup(g.plans, [g.lat, g.lon]);                                 // 一覧を出すだけ（open しない）
@@ -594,6 +625,12 @@
         a.rel = "noopener noreferrer";
         c.actions.appendChild(a);
       }
+      var mail = core.reportMailto(d.plan_id);
+      if (mail) {
+        var report = el("a", "pm-report", "不適切な掲載を報告");
+        report.href = mail;
+        c.card.appendChild(report);
+      }
       panelBody.appendChild(c.card);
       panelBody.scrollTop = 0;
     }).catch(function () {
@@ -603,10 +640,69 @@
     });
   }
 
+  // ---- hash の #plan（HD-PLANNERQRMAPENTRY-001）: 強調するだけ。openDetail も POST open も呼ばない ----
+  function showPlanNotice(title, line, actionLabel, action) {
+    panelBody.textContent = "";
+    panelBody.appendChild(el("h2", "pm-panel-title", title));
+    panelBody.appendChild(el("p", "pm-line", line));
+    if (action) {
+      var b = el("button", "pm-plan-action", actionLabel);
+      b.type = "button";
+      b.addEventListener("click", action);
+      panelBody.appendChild(b);
+    }
+    showPanel();
+  }
+
+  // 案内のボタンで条件を変えて、その計画を強調する
+  function showPlanWith(state, planId) {
+    filterState = state;
+    writeFilterControls();
+    hidePanel();
+    setSelected([planId]);
+    applyFilter();
+  }
+
+  // tile の結果が出たときに 1 回だけ判定する。範囲が広すぎる・取得に失敗した・表示しきれないときは判定できないので待つ
+  function resolvePendingPlan() {
+    if (!pendingPlanId || !lastResult) return;
+    var id = pendingPlanId;
+    var plan = lastResult.plans.filter(function (p) { return p.plan_id === id; })[0];
+    if (!plan && lastResult.truncatedCount > 0) return;
+    pendingPlanId = null;
+    if (!plan) {
+      showPlanNotice("この計画は表示できません", "掲載終了・期限切れ・撮影日が過去の可能性があります。");
+      return;
+    }
+    var now = Date.now();
+    if (Filter.filterPlans([plan], filterState, now).length) {
+      setSelected([id]);
+    } else if (new Date(plan.t_d).getTime() < now) {
+      showPlanNotice("この計画の撮影日は過ぎています", "過去の計画は、初期の表示には出ません。", "過去も表示", function () {
+        var state = Filter.defaultState();
+        state.period = "past";
+        showPlanWith(state, id);
+      });
+    } else {
+      showPlanNotice("この計画は、いまの絞り込みでは表示されません", "絞り込みの条件を初期に戻すと表示できます。", "初期の条件に戻す", function () {
+        showPlanWith(Filter.defaultState(), id);
+      });
+    }
+  }
+
   var timer = null;
   map.on("moveend", function () {
     clearTimeout(timer);
     timer = setTimeout(refresh, 200);
+  });
+  window.addEventListener("hashchange", function () {
+    var next = core.parseMapHash(location.hash);
+    var view = next.view || core.INITIAL_VIEW;
+    if (panelEl.hidden) setSelected([]); else hidePanel();
+    pendingPlanId = next.plan;
+    map.setView(view.center, view.zoom, { animate: false });
+    clearTimeout(timer);
+    refresh();
   });
   refresh();
 

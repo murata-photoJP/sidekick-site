@@ -69,7 +69,7 @@ def derived(vector_id: str, when: datetime, lat: float, lon: float) -> str:
 
 
 def publish(fragment: str) -> str:
-    body = json.dumps({"fragment": fragment, "idempotency_key": "g6-" + uuid.uuid4().hex, "consent_version": "qr-map-consent/1"})
+    body = json.dumps({"fragment": fragment, "idempotency_key": "g6-" + uuid.uuid4().hex, "consent_version": "qr-map-consent/2"})
     req = Request(BASE + "/api/qr-map?op=publish", data=body.encode("utf-8"), method="POST",
                   headers={"Content-Type": "application/json"})
     with urlopen(req, timeout=20) as res:

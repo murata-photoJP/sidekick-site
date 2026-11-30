@@ -5,6 +5,7 @@
  * - 同じ tile の取得をまとめる（実行中の要求の共有 ＋ 短時間の client cache）
  * - 近い計画を画面上でまとめる（表示上の grouping。plan の identity・保存・並び順の意味は変えない）
  * - 既存 Viewer への URL（/share#fragment）を作る
+ * - 地図の hash を解析する。報告用の mailto を作る
  */
 (function (root, factory) {
   "use strict";
@@ -134,6 +135,77 @@
     return "/share#" + fragment;
   }
 
+  // 地図の hash（#lat=&lon=&z=&plan=、HD-PLANNERQRMAPENTRY-001）。戻り値 { view: { center, zoom } | null, plan: id | null }。
+  // view と plan は別々に判定する。lat・lon・z が揃って正しいときだけ view を返す（呼ぶ側は null なら INITIAL_VIEW）。
+  // 同じ key が 2 回あるものは不正として扱う。percent-encoding は解かない（ここに来る値は数字と hex だけ）
+  var HASH_NUMBER_RE = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
+  var PLAN_ID_RE = /^[0-9a-f]{32}$/;
+  var MIN_HASH_ZOOM = 5;
+  var MAX_HASH_ZOOM = 18;
+  function hashNumber(text) {
+    if (typeof text !== "string" || !HASH_NUMBER_RE.test(text)) return null;
+    var n = Number(text);
+    return isFinite(n) ? n : null;
+  }
+  function parseMapHash(hash) {
+    var params = Object.create(null);
+    String(hash || "").replace(/^#/, "").split("&").forEach(function (pair) {
+      var at = pair.indexOf("=");
+      if (at <= 0) return;
+      var key = pair.slice(0, at);
+      params[key] = key in params ? null : pair.slice(at + 1);
+    });
+    var lat = hashNumber(params.lat);
+    var lon = hashNumber(params.lon);
+    var z = hashNumber(params.z);
+    var valid = lat !== null && lon !== null && z !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+    return {
+      view: valid ? { center: [lat, lon], zoom: Math.max(MIN_HASH_ZOOM, Math.min(MAX_HASH_ZOOM, Math.round(z))) } : null,
+      plan: typeof params.plan === "string" && PLAN_ID_RE.test(params.plan) ? params.plan : null
+    };
+  }
+
+  // Viewer からの中心の受け渡し（Human 決定 2026-11-06、§76 の 9）。URL に座標を載せないため、Viewer が押した瞬間に
+  // localStorage へ {lat, lon, at} を置き、地図が読んで消す。古いもの・未来のもの・形の違うものは捨てる。
+  // 縮尺はここの定数だけで決める。11 は serverLevelFor で data tile 段 6 になる（当サイトの log に残る範囲を広く保つ）。
+  var CENTER_HANDOFF_KEY = "sidekickPlannerQrMapCenterV1";
+  var CENTER_HANDOFF_ZOOM = 11;
+  var CENTER_HANDOFF_MAX_AGE_MS = 60000;
+  var CENTER_HANDOFF_CLOCK_SKEW_MS = 5000;
+  function parseCenterHandoff(text, nowMs) {
+    var value;
+    try { value = JSON.parse(text); } catch (error) { return null; }
+    if (value === null || typeof value !== "object") return null;
+    var lat = value.lat, lon = value.lon, at = value.at;
+    if (typeof lat !== "number" || typeof lon !== "number" || typeof at !== "number") return null;
+    if (!isFinite(lat) || !isFinite(lon) || !isFinite(at) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    if (nowMs - at > CENTER_HANDOFF_MAX_AGE_MS || at - nowMs > CENTER_HANDOFF_CLOCK_SKEW_MS) return null;
+    return { center: [lat, lon], zoom: CENTER_HANDOFF_ZOOM };
+  }
+
+  // 不適切な掲載の報告（既存のお問い合わせのメール。HD-PLANNERQRMAP-014）。件名・本文に入れるのは plan_id だけ
+  var REPORT_EMAIL = "murata@mbg.nifty.com";
+  function reportMailto(planId) {
+    if (typeof planId !== "string" || !PLAN_ID_RE.test(planId)) return null;
+    var text = encodeURIComponent("plan_id=" + planId);
+    return "mailto:" + REPORT_EMAIL + "?subject=" + text + "&body=" + text;
+  }
+
+  // β1.05（P4 K-1）: 公開の受け付けの状態（tile の応答の publishing）。地図の案内だけに使う。
+  // 1 枚でも "closed" なら closed、全部 "open" なら open。field が無い（古い server）・結果が無いときは unknown（案内を出さない）
+  var PUBLISHING_CLOSED_NOTICE = "プランナーQRマップは、いま新しい撮影計画の公開を受け付けていません。地図はこれまでどおり見られます。";
+  var PUBLISHING_CLOSED_EMPTY = "この範囲には、まだ掲載がありません（QRマップは、いま新しい公開を受け付けていません）。";
+  function publishingState(results) {
+    if (!Array.isArray(results) || results.length === 0) return "unknown";
+    var open = 0;
+    for (var i = 0; i < results.length; i++) {
+      var v = results[i] && results[i].publishing;
+      if (v === "closed") return "closed";
+      if (v === "open") open += 1;
+    }
+    return open === results.length ? "open" : "unknown";
+  }
+
   // "YYYY-MM-DDTHH:MM:SSZ" → 日本時間の表示
   function formatJst(utc) {
     var d = new Date(utc);
@@ -196,6 +268,13 @@
     groupPoints: groupPoints,
     uniquePlans: uniquePlans,
     viewerUrl: viewerUrl,
+    parseMapHash: parseMapHash,
+    CENTER_HANDOFF_KEY: CENTER_HANDOFF_KEY,
+    parseCenterHandoff: parseCenterHandoff,
+    reportMailto: reportMailto,
+    publishingState: publishingState,
+    PUBLISHING_CLOSED_NOTICE: PUBLISHING_CLOSED_NOTICE,
+    PUBLISHING_CLOSED_EMPTY: PUBLISHING_CLOSED_EMPTY,
     formatJst: formatJst
   };
 }));

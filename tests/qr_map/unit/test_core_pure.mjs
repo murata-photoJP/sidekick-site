@@ -41,22 +41,24 @@ test("lifecycle: active = published かつ now < expires_at。expired は導出�
   assert.equal(lifecycle.isActive({ ...doc, state: "removed" }, now), false);
 });
 
-test("lifecycle: activity は 24 時間以内なら記録しない。期限は activity + 180 日", () => {
+test("lifecycle: R11。add6(now) が今の期限より遅いときだけ延長する。登録時の期限は add6（余裕なし）", () => {
   const now = Date.UTC(2026, 9, 5);
-  const fresh = { state: "published", expires_at: now + DAY_MS, last_activity_at: now - DAY_MS + 1 };
-  assert.equal(lifecycle.shouldRecordActivity(fresh, now), false);
-  assert.equal(lifecycle.shouldRecordActivity({ ...fresh, last_activity_at: now - DAY_MS }, now), true);
-  assert.equal(lifecycle.expiresAtFrom(now), now + 180 * DAY_MS);
+  const target = lifecycle.add6(now);
+  assert.equal(target, Date.UTC(2027, 3, 5));
+  const fresh = { state: "published", expires_at: target, last_activity_at: now - 1 };
+  assert.equal(lifecycle.extendedExpiresAt(fresh, now), null);
+  assert.equal(lifecycle.extendedExpiresAt({ ...fresh, expires_at: target - 1 }, now), target + DAY_MS);
+  assert.equal(lifecycle.expiresAtFrom(now), target);
 });
 
-test("lifecycle: 物理削除は unpublish / removed / 期限切れから 30 日後", () => {
+test("lifecycle: 物理削除は unpublish / removed から 30 日後。期限切れは猶予 0", () => {
   const t0 = Date.UTC(2026, 9, 5);
   const un = { state: "unpublished", state_changed_at: t0 };
   assert.equal(lifecycle.isDeletionEligible(un, t0 + 30 * DAY_MS - 1), false);
   assert.equal(lifecycle.isDeletionEligible(un, t0 + 30 * DAY_MS), true);
   const pub = { state: "published", expires_at: t0 };
-  assert.equal(lifecycle.isDeletionEligible(pub, t0 + 29 * DAY_MS), false);
-  assert.equal(lifecycle.isDeletionEligible(pub, t0 + 30 * DAY_MS), true);
+  assert.equal(lifecycle.isDeletionEligible(pub, t0 - 1), false);
+  assert.equal(lifecycle.isDeletionEligible(pub, t0), true);
 });
 
 test("tile: 公開時の key は段ごとに 1 つ。要求は決まった段・範囲内の整数だけ受ける", () => {

@@ -39,6 +39,11 @@ body { display: flex; flex-direction: column; }
 .pm-legend-group .pm-pin-shape { fill: var(--pm-pin); stroke: #ffffff; stroke-width: 3; }
 .pm-legend-count { fill: #ffffff; font-weight: 800; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 
+/* β1.05（P4 K-1）: 公開を受け付けていないときの帯（導入カードの下、地図の上。地図には重ねない） */
+.pm-closed { position: relative; z-index: 2; margin: 0; padding: 8px 18px; font-size: 0.92rem; line-height: 1.5;
+  color: var(--pm-fg); background: #fff7ed; border-left: 6px solid #c2410c; }
+.pm-closed[hidden] { display: none; }
+
 .pm-main { position: relative; flex: 1; min-height: 0; display: flex; }
 #pm-map { flex: 1; min-height: 0; }
 
@@ -100,6 +105,10 @@ article.pm-card { margin-top: 6px; }
   font-size: 0.98rem; font-weight: 600; cursor: pointer; }
 .pm-view:focus-visible, .pm-open:focus-visible, .pm-back:focus-visible, .pm-panel-close:focus-visible, .pm-retry:focus-visible {
   outline: 3px solid var(--pm-focus); outline-offset: 2px; }
+.pm-report { display: block; margin-top: 10px; color: var(--pm-muted); font-size: 0.82rem; }
+.pm-plan-action { margin-top: 10px; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 8px; background: var(--pm-action);
+  color: var(--pm-action-fg); font-size: 0.98rem; font-weight: 600; cursor: pointer; }
+.pm-report:focus-visible, .pm-plan-action:focus-visible { outline: 3px solid var(--pm-focus); outline-offset: 2px; }
 .pm-line { margin: 2px 0; font-size: 0.92rem; }
 .pm-loading { color: var(--pm-muted); }
 

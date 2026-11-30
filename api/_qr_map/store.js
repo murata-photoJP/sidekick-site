@@ -56,11 +56,13 @@ function publicView(doc, withFragment) {
   return out;
 }
 
-function createStore({ db, Timestamp }, env = process.env) {
+function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
   const plans = db.collection(CONSTANTS.COLLECTION_PLANS);
   const idempotency = db.collection(CONSTANTS.COLLECTION_IDEMPOTENCY);
   const counters = db.collection(CONSTANTS.COLLECTION_COUNTERS);
   const ts = (ms) => Timestamp.fromMillis(ms);
+  // 期限で判定する処理の時刻は transaction の中で取る（再試行のときに古い時刻で期限の内と判定しない）
+  const currentMs = (nowMs) => (nowMs === undefined ? clock() : nowMs);
 
   async function publish({ fragment, idempotencyKey, consentVersion, nowMs = Date.now() }) {
     const cfg = readEnv(env);
@@ -128,7 +130,7 @@ function createStore({ db, Timestamp }, env = process.env) {
         state_changed_at: ts(nowMs),
         last_activity_at: ts(nowMs),
         expires_at: ts(expiresMs),
-        delete_after: ts(lifecycle.deleteAfterFrom(expiresMs)),
+        delete_after: ts(expiresMs),
         idempotency_key_sha256: idemRef.id
       };
       tx.create(plans.doc(planId), planDoc);
@@ -149,7 +151,7 @@ function createStore({ db, Timestamp }, env = process.env) {
     });
   }
 
-  async function unpublish({ planId, manageToken, nowMs = Date.now() }) {
+  async function unpublish({ planId, manageToken, nowMs }) {
     if (typeof planId !== "string" || !PLAN_ID_RE.test(planId)) throw NOT_FOUND();
     const ref = plans.doc(planId);
     return db.runTransaction(async (tx) => {
@@ -158,30 +160,34 @@ function createStore({ db, Timestamp }, env = process.env) {
       if (!snap.exists || !tokenMatches(manageToken, snap.data().owner.manage_token_sha256)) throw NOT_FOUND();
       const doc = snap.data();
       if (doc.state !== "published") return { plan_id: planId, state: doc.state, changed: false };
+      const now = currentMs(nowMs);
+      // 期限切れは書かない（取り下げで保存を 30 日延ばさない。Planner は「終了」と扱う）
+      if (lifecycle.isExpired(doc, now)) return { plan_id: planId, state: "expired", changed: false };
       tx.update(ref, {
         state: "unpublished",
-        state_changed_at: ts(nowMs),
-        delete_after: ts(lifecycle.deleteAfterFrom(nowMs))
+        state_changed_at: ts(now),
+        delete_after: ts(lifecycle.deleteAfterFrom(now))
       });
       return { plan_id: planId, state: "unpublished", changed: true };
     });
   }
 
   // 詳細を明示的に開く（= activity）。active でなければ NOT_FOUND
-  async function openDetail({ planId, nowMs = Date.now() }) {
+  async function openDetail({ planId, nowMs }) {
     if (typeof planId !== "string" || !PLAN_ID_RE.test(planId)) throw NOT_FOUND();
     const ref = plans.doc(planId);
     return db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw NOT_FOUND();
       const doc = snap.data();
-      if (!lifecycle.isActive(doc, nowMs)) throw NOT_FOUND();
-      if (lifecycle.shouldRecordActivity(doc, nowMs)) {
-        const expiresMs = lifecycle.expiresAtFrom(nowMs);
+      const now = currentMs(nowMs);
+      if (!lifecycle.isActive(doc, now)) throw NOT_FOUND();
+      const expiresMs = lifecycle.extendedExpiresAt(doc, now);
+      if (expiresMs !== null) {
         tx.update(ref, {
-          last_activity_at: ts(nowMs),
+          last_activity_at: ts(now),
           expires_at: ts(expiresMs),
-          delete_after: ts(lifecycle.deleteAfterFrom(expiresMs))
+          delete_after: ts(expiresMs)
         });
       }
       return publicView(doc, true);
@@ -199,9 +205,12 @@ function createStore({ db, Timestamp }, env = process.env) {
     const snap = await base.limit(CONSTANTS.TILE_RESULT_LIMIT + 1).get();
     const docs = snap.docs.map((d) => d.data()).filter((doc) => lifecycle.isActive(doc, nowMs));
     const truncated = docs.length > CONSTANTS.TILE_RESULT_LIMIT;
+    // β1.05（P4 K-1）: 新しい公開を受け付けているか。地図 page の案内だけに使う。env を読むだけで Firestore は読まない。
+    // 個々の掲載や利用者には関係しない値なので、tile と同じ CDN cache（s-maxage=60）に載せてよい
     const result = {
       z: tile.z, x: tile.x, y: tile.y,
       truncated,
+      publishing: readEnv(env).publishEnabled ? "open" : "closed",
       plans: docs.slice(0, CONSTANTS.TILE_RESULT_LIMIT).map((doc) => publicView(doc, false))
     };
     if (truncated) {
@@ -215,12 +224,21 @@ function createStore({ db, Timestamp }, env = process.env) {
   }
 
   // 運営による掲載停止（HTTP には出さない。運用 script / test から呼ぶ）
-  async function removeByOperator({ planId, nowMs = Date.now() }) {
+  async function removeByOperator({ planId, nowMs }) {
     const ref = plans.doc(planId);
     return db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw NOT_FOUND();
-      tx.update(ref, { state: "removed", state_changed_at: ts(nowMs), delete_after: ts(lifecycle.deleteAfterFrom(nowMs)) });
+      const doc = snap.data();
+      const now = currentMs(nowMs);
+      const deleteAfterMs = lifecycle.deleteAfterFrom(now);
+      if (lifecycle.isExpired(doc, now)) {
+        // 期限切れでは保存を延ばさない。state_changed_at を今にすると、cleanup が導く時刻（+30 日）で
+        // delete_after の min が効かなくなるので書かない（公開時の値のまま）
+        tx.update(ref, { state: "removed", delete_after: ts(Math.min(lifecycle.toMs(doc.delete_after), deleteAfterMs)) });
+      } else {
+        tx.update(ref, { state: "removed", state_changed_at: ts(now), delete_after: ts(deleteAfterMs) });
+      }
       return { plan_id: planId, state: "removed" };
     });
   }
