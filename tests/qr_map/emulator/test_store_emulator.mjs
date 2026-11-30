@@ -212,7 +212,7 @@ test("19 / 21: 詳細を開くと元の fragment を返し、掲載期限を add
   const doc = await planDoc(r.plan_id);
   assert.equal(lifecycle.toMs(doc.last_activity_at), t1);
   assert.equal(lifecycle.toMs(doc.expires_at), lifecycle.add6(t1) + DAY_MS);
-  assert.equal(lifecycle.toMs(doc.delete_after), lifecycle.toMs(doc.expires_at));
+  assert.equal(lifecycle.toMs(doc.delete_after), lifecycle.toMs(doc.expires_at) + 30 * DAY_MS);   // 保持 C（暫定）: 期限 + 30 日
   assert.equal(lifecycle.toMs(doc.delete_after), lifecycle.deletionEligibleAtMs(doc));
 });
 
@@ -283,7 +283,7 @@ test("取り下げ後の閲覧では延びない。取り下げの削除は期�
   assert.equal((await store.deleteEligible({ nowMs: at + 30 * DAY_MS })).plans, 1);
 });
 
-test("removeByOperator: active は今のとおり +30 日。期限切れは延ばさず、次の cleanup で消える", async () => {
+test("removeByOperator: active は今のとおり +30 日。期限切れは延ばさず、期限 + 30 日の cleanup で消える（保持 C）", async () => {
   const live = await publish();
   await store.removeByOperator({ planId: live.plan_id, nowMs: T0 + DAY_MS });
   const liveDoc = await planDoc(live.plan_id);
@@ -295,8 +295,10 @@ test("removeByOperator: active は今のとおり +30 日。期限切れは延�
   await store.removeByOperator({ planId: expired.plan_id, nowMs: R });
   const doc = await planDoc(expired.plan_id);
   assert.equal(doc.state, "removed");
-  assert.equal(lifecycle.toMs(doc.delete_after), EXPIRES0, "保存を延ばさない");
-  const report = await store.cleanupEligible({ nowMs: R });
+  assert.equal(lifecycle.toMs(doc.delete_after), EXPIRES0 + 30 * DAY_MS, "保存を延ばさない（保持 C: 期限 + 30 日のまま、min で近い方）");
+  const early = await store.cleanupEligible({ nowMs: EXPIRES0 + 30 * DAY_MS - 1 });
+  assert.ok(await planDoc(expired.plan_id), "期限 + 30 日の前は残る: " + JSON.stringify(early));
+  const report = await store.cleanupEligible({ nowMs: EXPIRES0 + 30 * DAY_MS });
   assert.equal(await planDoc(expired.plan_id), null, "cleanup の導出時刻でも延びない: " + JSON.stringify(report));
 });
 
@@ -385,7 +387,7 @@ test("cleanup の競合: 読み込みと削除の間に延長された計画は�
   const racing = async () => {
     if (raced) return;
     raced = true;
-    await store.openDetail({ planId: r.plan_id, nowMs: EXPIRES0 - 1 });   // 時計のずれで、まだ期限内と判定した open
+    await store.openDetail({ planId: r.plan_id, nowMs: EXPIRES0 - 1 });   // 時計のずれで、まだ期限内と判定した open（競合を作るための値）
   };
   const dbRacing = new Proxy(db, {
     get(target, key) {
@@ -399,7 +401,8 @@ test("cleanup の競合: 読み込みと削除の間に延長された計画は�
       return typeof v === "function" ? v.bind(target) : v;
     }
   });
-  const report = await createStore({ db: dbRacing, Timestamp: conn.Timestamp }).cleanupEligible({ nowMs: EXPIRES0 });
+  // 保持 C（暫定）: 期限切れの公開計画が削除の対象になるのは期限 + 30 日から
+  const report = await createStore({ db: dbRacing, Timestamp: conn.Timestamp }).cleanupEligible({ nowMs: EXPIRES0 + 30 * DAY_MS });
   assert.equal(raced, true);
   assert.equal(report.conflicts, 1, JSON.stringify(report));
   assert.equal(report.deleted.plans, 0);
@@ -462,7 +465,7 @@ test("27: 1 tile の件数には上限がある（超えたら truncated ＋ 件
   await rejects(store.getTile({ z: 10, x: 99999, y: 0, nowMs: T0 }), "INVALID_TILE");
 });
 
-test("28 / 29: 物理削除は unpublish から 30 日後、期限切れはすぐ（猶予 0）", async () => {
+test("28 / 29: 物理削除は unpublish から 30 日後、期限切れは期限から 30 日後（保持 C）", async () => {
   const keep = await publish();
   const gone = await publish();
   await store.unpublish({ planId: gone.plan_id, manageToken: gone.manage_token, nowMs: T0 });
@@ -472,10 +475,10 @@ test("28 / 29: 物理削除は unpublish から 30 日後、期限切れはす�
   assert.equal(res.plans, 1);
   assert.equal(await planDoc(gone.plan_id), null);
   assert.ok(await planDoc(keep.plan_id));
-  // 公開中のものは期限（暦の 6 か月）まで残り、期限ちょうどから消せる
-  res = await store.deleteEligible({ nowMs: EXPIRES0 - 1 });
+  // 公開中のものは期限（暦の 6 か月）+ 30 日まで残り、そのちょうどから消せる（保持 C、暫定）
+  res = await store.deleteEligible({ nowMs: EXPIRES0 + 30 * DAY_MS - 1 });
   assert.equal(res.plans, 0);
-  res = await store.deleteEligible({ nowMs: EXPIRES0 });
+  res = await store.deleteEligible({ nowMs: EXPIRES0 + 30 * DAY_MS });
   assert.equal(res.plans, 1);
 });
 
@@ -534,10 +537,11 @@ async function withEnv(patch, fn) {
   }
 }
 
-test("G-5.1 cleanup: active は残す・期限切れはすぐ・取り消しは猶予 30 日の後だけ削除・再実行は安全", async () => {
+test("G-5.1 cleanup: active は残す・期限切れも取り消しも猶予 30 日の後だけ削除（保持 C）・再実行は安全", async () => {
   const active = await publish();
   const almost = await publish(GV1, { nowMs: T0 - 170 * DAY_MS });            // 暦の 6 か月（181〜184 日）の手前
-  const expiredGone = await publish(GV1, { nowMs: T0 - 200 * DAY_MS });       // 期限切れ（猶予 0）
+  const expiredKept = await publish(GV1, { nowMs: T0 - 200 * DAY_MS });       // 期限切れ（期限から 30 日未満 → 残る、保持 C）
+  const expiredGone = await publish(GV1, { nowMs: T0 - 230 * DAY_MS });       // 期限切れ（期限から 30 日以上 → 消える、保持 C）
   const unpublished = await publish();
   const unpublishedGone = await publish(GV1, { nowMs: T0 - 40 * DAY_MS });
   await store.unpublish({ planId: unpublished.plan_id, manageToken: unpublished.manage_token, nowMs: T0 - 10 * DAY_MS });
@@ -548,6 +552,7 @@ test("G-5.1 cleanup: active は残す・期限切れはすぐ・取り消しは�
   assert.ok(await planDoc(active.plan_id), "active は残る");
   assert.ok(await planDoc(almost.plan_id), "期限の手前は残る");
   assert.ok(await planDoc(unpublished.plan_id), "取り消し ＋ 猶予の途中は残る");
+  assert.ok(await planDoc(expiredKept.plan_id), "期限切れ ＋ 猶予の途中は残る（保持 C）");
   assert.equal(await planDoc(expiredGone.plan_id), null);
   assert.equal(await planDoc(unpublishedGone.plan_id), null);
   const again = await store.cleanupEligible({ nowMs: T0 });                    // 再実行（retry）
