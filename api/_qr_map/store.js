@@ -130,7 +130,7 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
         state_changed_at: ts(nowMs),
         last_activity_at: ts(nowMs),
         expires_at: ts(expiresMs),
-        delete_after: ts(expiresMs),
+        delete_after: ts(lifecycle.deleteAfterFrom(expiresMs)),
         idempotency_key_sha256: idemRef.id
       };
       tx.create(plans.doc(planId), planDoc);
@@ -187,7 +187,7 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
         tx.update(ref, {
           last_activity_at: ts(now),
           expires_at: ts(expiresMs),
-          delete_after: ts(expiresMs)
+          delete_after: ts(lifecycle.deleteAfterFrom(expiresMs))
         });
       }
       return publicView(doc, true);

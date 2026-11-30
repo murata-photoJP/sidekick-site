@@ -102,7 +102,7 @@ const T0 = Date.UTC(2026, 9, 6, 0, 0, 0);
 const ts = (ms) => ({ toMillis: () => ms });          // Firestore Timestamp の形（toMillis だけ使う）
 function planDoc(state, { activity = T0, changed = T0 } = {}) {
   const expires = lifecycle.expiresAtFrom(activity);
-  const deleteAfter = state === "published" ? expires : lifecycle.deleteAfterFrom(changed);
+  const deleteAfter = state === "published" ? lifecycle.deleteAfterFrom(expires) : lifecycle.deleteAfterFrom(changed);
   return { state, last_activity_at: ts(activity), expires_at: ts(expires), state_changed_at: ts(changed), delete_after: ts(deleteAfter) };
 }
 
@@ -113,12 +113,14 @@ test("cleanup: active（published かつ期限内）は削除しない（delete_
   assert.equal(lifecycle.planCleanupVerdict(corrupted, T0 + DAY_MS), "keep");
 });
 
-test("cleanup: 期限（暦の 6 か月）の 1 ms 前は残す、ちょうどで削除（猶予 0）", () => {
+test("cleanup: 期限（暦の 6 か月）ちょうどと期限 + 30 日の 1 ms 前は残す、期限 + 30 日で削除（案 C／暫定）", () => {
   const doc = planDoc("published");
   const expiredAt = lifecycle.add6(T0);
   assert.equal(lifecycle.planCleanupVerdict(doc, expiredAt - 1), "keep");
-  assert.equal(lifecycle.planCleanupVerdict(doc, expiredAt), "delete");
-  assert.equal(lifecycle.planCleanupVerdict(doc, expiredAt + 1), "delete");
+  assert.equal(lifecycle.planCleanupVerdict(doc, expiredAt), "keep");
+  assert.equal(lifecycle.planCleanupVerdict(doc, expiredAt + 30 * DAY_MS - 1), "keep");
+  assert.equal(lifecycle.planCleanupVerdict(doc, expiredAt + 30 * DAY_MS), "delete");
+  assert.equal(lifecycle.planCleanupVerdict(doc, expiredAt + 30 * DAY_MS + 1), "delete");
 });
 
 test("cleanup: 取り消し / 運営停止から 30 日の途中は残す、過ぎたら削除", () => {

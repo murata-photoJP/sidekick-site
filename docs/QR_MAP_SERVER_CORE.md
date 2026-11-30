@@ -86,12 +86,12 @@ body 8 KB、応答は `no-store`（tile 以外）・`X-Robots-Tag: noindex`。IP
 
 - active = `state == published && now < expires_at`（expired は state にしない）
 - 期限は暦の 6 か月（UTC。`lifecycle.add6`。移った先の月に同じ日が無ければ末日）。HD-PLANNERQRMAPRETENTION-001（R11）
-- publish で `expires_at = add6(published_at)`, `delete_after = expires_at`（余裕なし）
-- open（active のときだけ）で `T = add6(now)`。`T > expires_at` のときだけ `expires_at = T + 24 時間`, `delete_after = expires_at`,
+- publish で `expires_at = add6(published_at)`, `delete_after = expires_at + 30 日`（期限に余裕なし。削除の 30 日は案 C／暫定）
+- open（active のときだけ）で `T = add6(now)`。`T > expires_at` のときだけ `expires_at = T + 24 時間`, `delete_after = expires_at + 30 日`,
   `last_activity_at = now` を書く。時刻は transaction の中で取る
 - unpublish: 期限切れには書かず `{ state: "expired", changed: false }` を返す。それ以外は `delete_after = now + 30 日`
 - removeByOperator: 期限切れでは `delete_after = min(今の値, now + 30 日)`（`state_changed_at` は書かない）。それ以外は `now + 30 日`
-- 物理削除: published は `expires_at` から（猶予 0）、unpublished / removed は 30 日後。`deleteEligible()` が
+- 物理削除: published は `expires_at` から 30 日後（案 C／暫定）、unpublished / removed は 30 日後。`deleteEligible()` が
   `delete_after <= now` を上限付きで消す。**cron への配線は後続 Gate。**
 - publish の `consent_version` は `qr-map-consent/2` だけを受ける（HD-PLANNERQRMAPSCOPE-001）
 

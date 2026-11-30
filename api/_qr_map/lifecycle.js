@@ -4,7 +4,7 @@
 //   active（Map / 詳細に出る）= state == "published" && now < expires_at   ← expired は state にしない
 //   登録: expires_at = add6(published_at)（余裕なし）
 //   activity = 詳細を明示的に開いたときだけ（R11）: T = add6(now)。T > expires_at のときだけ expires_at = T + 24 時間
-//   物理削除の対象 = published は expires_at から（猶予 0）、unpublished / removed はなってから 30 日
+//   物理削除の対象 = published は expires_at から 30 日（案 C／暫定）、unpublished / removed はなってから 30 日
 //   delete_after を document に持たせ、状態が変わるたびに書き直す（cleanup は delete_after <= now の 1 query）
 "use strict";
 
@@ -60,7 +60,7 @@ function extendedExpiresAt(doc, nowMs) {
 // 物理削除の対象になる時刻（state から導く。delete_after と一致することを test で固定する）
 function deletionEligibleAtMs(doc) {
   if (!doc) return NaN;
-  if (doc.state === "published") return toMs(doc.expires_at);
+  if (doc.state === "published") return deleteAfterFrom(toMs(doc.expires_at));
   if (doc.state === "unpublished" || doc.state === "removed") return deleteAfterFrom(toMs(doc.state_changed_at));
   return NaN;
 }
@@ -72,7 +72,7 @@ function isDeletionEligible(doc, nowMs) {
 
 // G-5.1（HD-PLANNERQRMAP-044）: 物理削除してよいかの判定（cleanup は query の delete_after だけを信用しない）。
 //   "delete"    : 削除してよい
-//   "keep"      : まだ削除しない（active・取り消しの猶予 30 日の途中・delete_after と state の不一致など）
+//   "keep"      : まだ削除しない（active・期限切れ / 取り消しの猶予 30 日の途中・delete_after と state の不一致など）
 //   "malformed" : 形が壊れている（state 不明・時刻が無い / Timestamp でない）→ 削除せず数えるだけ
 // 誤削除防止を最優先: active（published かつ now < expires_at）は delete_after が何であっても削除しない。
 // 削除するのは「state から導いた削除可能時刻」と「保存された delete_after」の両方が now 以前のときだけ。

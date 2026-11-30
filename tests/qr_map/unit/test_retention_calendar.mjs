@@ -16,13 +16,13 @@ const P = (iso) => Date.parse(iso);
 // 製品の lifecycle で動かす 1 件の PublicPlan（store.js の publish / openDetail と同じ書き方）
 function publishDoc(t) {
   const expires = lifecycle.expiresAtFrom(t);
-  return { state: "published", state_changed_at: t, last_activity_at: t, expires_at: expires, delete_after: expires };
+  return { state: "published", state_changed_at: t, last_activity_at: t, expires_at: expires, delete_after: lifecycle.deleteAfterFrom(expires) };
 }
 function open(doc, now) {
   const expires = lifecycle.extendedExpiresAt(doc, now);
   if (expires === null) return false;
   doc.expires_at = expires;
-  doc.delete_after = expires;
+  doc.delete_after = lifecycle.deleteAfterFrom(expires);
   doc.last_activity_at = now;
   return true;
 }
@@ -59,11 +59,11 @@ test("add6: 2026〜2033 年の期間は 181〜184 日に収まる。端末のタ
   assert.equal(CONSTANTS.ACTIVITY_THROTTLE_MS, undefined);
 });
 
-test("publish: expires_at = add6(published_at)。余裕を付けない。delete_after は expires_at（猶予 0）", () => {
+test("publish: expires_at = add6(published_at)。余裕を付けない。delete_after は expires_at + 30 日（案 C／暫定）", () => {
   const t = P("2026-11-03T00:00:00.000Z");
   const doc = publishDoc(t);
   assert.equal(doc.expires_at, P("2027-05-03T00:00:00.000Z"));
-  assert.equal(lifecycle.deletionEligibleAtMs(doc), doc.expires_at);
+  assert.equal(lifecycle.deletionEligibleAtMs(doc), doc.expires_at + 30 * DAY_MS);
 });
 
 test("R11: T > expires_at のときだけ T + 24 時間を返す。T <= expires_at と inactive は null", () => {
@@ -77,14 +77,16 @@ test("R11: T > expires_at のときだけ T + 24 時間を返す。T <= expires_
   assert.equal(lifecycle.extendedExpiresAt(doc, doc.expires_at), null);
 });
 
-test("境界: 期限ちょうどの閲覧は延長しない。1 ms 前は延長する。cleanup は 1 ms 前が keep、ちょうどが delete", () => {
+test("境界: 期限ちょうどの閲覧は延長しない。1 ms 前は延長する。cleanup は期限 + 30 日の 1 ms 前まで keep、ちょうどで delete（案 C／暫定）", () => {
   const t0 = P("2026-11-03T00:00:00.000Z");
   const E0 = publishDoc(t0).expires_at;
   const atE = publishDoc(t0);
   assert.equal(open(atE, E0), false);
   assert.equal(atE.expires_at, E0);
   assert.equal(lifecycle.planCleanupVerdict(atE, E0 - 1), "keep");
-  assert.equal(lifecycle.planCleanupVerdict(atE, E0), "delete");
+  assert.equal(lifecycle.planCleanupVerdict(atE, E0), "keep");
+  assert.equal(lifecycle.planCleanupVerdict(atE, E0 + 30 * DAY_MS - 1), "keep");
+  assert.equal(lifecycle.planCleanupVerdict(atE, E0 + 30 * DAY_MS), "delete");
   assert.equal(lifecycle.isExpired(atE, E0 - 1), false);
   assert.equal(lifecycle.isExpired(atE, E0), true);
   const before = publishDoc(t0);
@@ -166,12 +168,12 @@ test("性質の試験（seed 固定、2 万件、2026〜2033 年、半分は月�
     const need = add6(lastView);
     assert.ok(doc.expires_at >= need, label + ": 最後の閲覧から 6 か月より早く終わる");
     assert.ok(doc.expires_at < need + 48 * H, label + ": 48 時間以上遅れる");
-    assert.equal(doc.delete_after, doc.expires_at, label);
-    assert.equal(lifecycle.deletionEligibleAtMs(doc), doc.expires_at, label);
-    for (const probe of [need - 1, need - H, doc.expires_at - 1]) {
+    assert.equal(doc.delete_after, doc.expires_at + 30 * DAY_MS, label);
+    assert.equal(lifecycle.deletionEligibleAtMs(doc), doc.expires_at + 30 * DAY_MS, label);
+    for (const probe of [need - 1, need - H, doc.expires_at - 1, doc.expires_at, doc.expires_at + 30 * DAY_MS - 1]) {
       if (probe >= lastView) assert.notEqual(lifecycle.planCleanupVerdict(doc, probe), "delete", label + ": 早すぎる削除");
     }
-    assert.equal(lifecycle.planCleanupVerdict(doc, doc.expires_at), "delete", label);
+    assert.equal(lifecycle.planCleanupVerdict(doc, doc.expires_at + 30 * DAY_MS), "delete", label);
     for (let i = 0; i < writes.length; i += 1) {
       const inDay = writes.filter((w) => w >= writes[i] && w < writes[i] + DAY_MS).length;
       assert.ok(inDay <= 2, label + ": 24 時間に 3 回以上書いた");
@@ -193,7 +195,7 @@ test("古い document（期限 + 30 日の delete_after）は、古い時刻ま�
   // 閲覧されれば R11 で暦の 6 か月に直る
   assert.equal(open(legacy, t0 + DAY_MS), true);
   assert.equal(legacy.expires_at, add6(t0 + DAY_MS) + DAY_MS);
-  assert.equal(legacy.delete_after, legacy.expires_at);
+  assert.equal(legacy.delete_after, legacy.expires_at + 30 * DAY_MS);
 });
 
 test("consent: 受けるのは qr-map-consent/2 だけ", () => {

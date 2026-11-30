@@ -6,7 +6,7 @@
 //   - plan_id は server 側の識別子。QR / SharePlan / fragment には入れない
 //   - manage_token は server 生成の 256 bit 乱数。DB には SHA-256 だけ
 //   - 掲載は「最後に詳細を開いてから暦の 6 か月」（HD-PLANNERQRMAPRETENTION-001、R11）。期限切れは state ではなく導出条件
-//   - 物理削除の対象: 期限切れはすぐ（猶予 0）、unpublish / removed は 30 日後
+//   - 物理削除の対象: 期限切れは期限から 30 日後（案 C／暫定）、unpublish / removed はなってから 30 日後
 //   - アプリ DB に IP / IP hash を保存しない
 "use strict";
 
@@ -22,7 +22,7 @@ const CONSTANTS = Object.freeze({
   CONSENT_VERSIONS: Object.freeze(["qr-map-consent/2"]),
   LISTING_MONTHS: 6,                 // 暦の月数（lifecycle.add6、HD-PLANNERQRMAPRETENTION-001）
   EXTENSION_PAD_MS: DAY_MS,          // R11: 延長するときに足す余裕（登録時は足さない。書き込みを 24 時間に 2 回までに抑える）
-  DELETE_AFTER_DAYS: 30,             // unpublished / removed だけに使う（HD-G1-005）
+  DELETE_AFTER_DAYS: 30,             // 期限切れ・unpublished・removed に使う（HD-G1-005。期限切れへの適用は案 C／暫定）
   IDEMPOTENCY_REPLAY_MS: DAY_MS,     // 同じ idempotency_key の再送で manage_token を出し直せる期間
   MAX_BODY_BYTES: 8 * 1024,          // HD-G0 baseline（publish の body 全体）
   // fragment は share.html の raw_compressed_max（2,953 B）の base64url 長が上限。ここでは文字数の上限だけ先に見る

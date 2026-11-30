@@ -51,14 +51,15 @@ test("lifecycle: R11。add6(now) が今の期限より遅いときだけ延長�
   assert.equal(lifecycle.expiresAtFrom(now), target);
 });
 
-test("lifecycle: 物理削除は unpublish / removed から 30 日後。期限切れは猶予 0", () => {
+test("lifecycle: 物理削除は unpublish / removed から 30 日後。期限切れも期限から 30 日後（案 C／暫定）", () => {
   const t0 = Date.UTC(2026, 9, 5);
   const un = { state: "unpublished", state_changed_at: t0 };
   assert.equal(lifecycle.isDeletionEligible(un, t0 + 30 * DAY_MS - 1), false);
   assert.equal(lifecycle.isDeletionEligible(un, t0 + 30 * DAY_MS), true);
   const pub = { state: "published", expires_at: t0 };
-  assert.equal(lifecycle.isDeletionEligible(pub, t0 - 1), false);
-  assert.equal(lifecycle.isDeletionEligible(pub, t0), true);
+  assert.equal(lifecycle.isDeletionEligible(pub, t0), false);
+  assert.equal(lifecycle.isDeletionEligible(pub, t0 + 30 * DAY_MS - 1), false);
+  assert.equal(lifecycle.isDeletionEligible(pub, t0 + 30 * DAY_MS), true);
 });
 
 test("tile: 公開時の key は段ごとに 1 つ。要求は決まった段・範囲内の整数だけ受ける", () => {
