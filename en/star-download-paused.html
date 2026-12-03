@@ -59,14 +59,14 @@
     <h2>What changed in the fixed version (safety)</h2>
     <ul>
       <li>The problem that could delete the folder containing your original photos has been fixed.</li>
-      <li>"Auto-delete temporary files" in Lighten Composite deletes the temp folder inside the image folder you selected. It deletes it only after Lighten Composite finishes normally; if the run stops partway, nothing is deleted.</li>
+      <li>When "Auto-delete temporary files" in Lighten Composite is on, the temp folder that Sidekick Star creates for its work (AI masks, intermediate images of airplane trail removal, and so on) is deleted with everything in it after Lighten Composite finishes normally. If the run stops partway, it is not deleted. _work and the block results are kept.</li>
       <li>If temp itself is a link to another location (a junction or symbolic link), or if it cannot be confirmed whether it is a link, the automatic deletion is skipped, nothing is deleted, and you are notified.</li>
       <li>In RAW development, when "Overwrite existing XMP" is off, existing .xmp files next to your RAW files are not changed.</li>
       <li>Before overwriting the previous final image of a lighten composite, a confirmation screen is shown. The previous image is kept until the new image has been saved.</li>
     </ul>
 
     <h2>Notes when using the fixed version</h2>
-    <p>The temp folder is for Sidekick Star only. Do not put your own files or create folders in temp. When "Auto-delete temporary files" is on, everything in temp is deleted and does not go to the Recycle Bin.</p>
+    <p>The temp folder is for Sidekick Star only. Do not put your own files or create folders in temp. When "Auto-delete temporary files" is on, everything in temp is deleted, whether or not Sidekick Star created it, and does not go to the Recycle Bin.</p>
     <p>We still recommend keeping a backup of important shooting data in another location.</p>
 
     <p>We apologize for the concern and inconvenience.</p>

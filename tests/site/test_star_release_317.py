@@ -57,7 +57,9 @@ def test_no_pause_banner_or_paused_buttons(rel):
     html = _read(rel)
     assert "star-download-paused-notice" not in html
     assert 'data-star-paused' not in html
-    assert "/star-download-paused" not in html
+    # お知らせへのリンクは、修正版公開の告知帯（star-v317-notice）の中だけ。ボタン等はお知らせへ向けない。
+    outside = re.sub(r'<div id="star-v317-notice"[^>]*>.*?</div>', "", html, flags=re.S)
+    assert "/star-download-paused" not in outside
 
 
 def test_dl_star_size_and_manual_link():
@@ -100,3 +102,47 @@ def test_sitemap_lists_notice_pages():
     xml = _read("sitemap.xml")
     assert "<loc>https://www.sidekick-lab.com/star-download-paused</loc>" in xml
     assert "<loc>https://www.sidekick-lab.com/en/star-download-paused</loc>" in xml
+
+
+# 修正版公開の告知帯（2026-12-03 Human 原文、一字一句）。購入・ダウンロードを妨げる停止用の帯ではない。
+V317_BANNER_JA = ("【重要】Sidekick Star Ver.3.17を公開し、配布を再開しました。"
+                  "旧版をお使いの方は、修正版への入れ替えをお願いします。")
+V317_BANNER_EN = ("Important: Sidekick Star Ver.3.17 is now available. Downloads have resumed. "
+                  "If you are using an earlier version, please replace it with the fixed version.")
+BANNER_PAGES = {
+    "index.html": ("ja", "/star-download-paused", "［詳細］"),
+    "sidekick-star.html": ("ja", "/star-download-paused", "［詳細］"),
+    "lp-star.html": ("ja", "/star-download-paused", "［詳細］"),
+    "en/index.html": ("en", "/en/star-download-paused", "[Details]"),
+    "en/sidekick-star.html": ("en", "/en/star-download-paused", "[Details]"),
+    "en/lp-star.html": ("en", "/en/star-download-paused", "[Details]"),
+}
+
+
+def _banner(html):
+    m = re.search(r'<div id="star-v317-notice"[^>]*>(.*?)</div>', html, re.S)
+    return m
+
+
+@pytest.mark.parametrize("rel", sorted(BANNER_PAGES))
+def test_v317_banner_shown_and_links_to_notice(rel):
+    lang, href, label = BANNER_PAGES[rel]
+    for path in (rel, "templates/site/pages/" + rel):
+        html = _read(path)
+        assert html.count('id="star-v317-notice"') == 1, path
+        m = _banner(html)
+        assert m, path
+        whole = m.group(0)
+        assert "data-star-paused" not in whole
+        assert 'role="alert"' not in whole
+        text = re.sub(r"<[^>]+>", "", m.group(1))
+        expected = (V317_BANNER_JA if lang == "ja" else V317_BANNER_EN + " ") + label
+        assert text == expected, path
+        links = re.findall(r'<a href="([^"]+)"', whole)
+        assert links == [href], path
+        assert (REPO / (href.lstrip("/") + ".html")).exists()
+
+
+def test_v317_banner_not_on_other_pages():
+    for rel in ("sidekick.html", "en/sidekick.html", "dl-star.html", "buy-star.html", "register-dl.html"):
+        assert "star-v317-notice" not in _read(rel), rel
