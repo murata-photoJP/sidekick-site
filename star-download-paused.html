@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>【重要】Sidekick Star 修正版（Ver.3.17）公開のお知らせ — 旧版をお使いの方へ | Sidekick Lab</title>
+<meta name="description" content="Sidekick Star の旧版には、条件によって元の写真を含むフォルダを削除するおそれがありました。この問題を修正した Ver.3.17（2026-12-03版）を公開しました。旧版の使用をやめ、修正版に入れ替えてください。">
+<link rel="canonical" href="https://www.sidekick-lab.com/star-download-paused">
+<link rel="alternate" hreflang="ja" href="https://www.sidekick-lab.com/star-download-paused">
+<link rel="alternate" hreflang="en" href="https://www.sidekick-lab.com/en/star-download-paused">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-K73T3Y352W"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-K73T3Y352W');
+</script>
+<style>
+  :root { --bg: #0a0a0d; --card: #16181f; --line: #252a36; --text: #f0f3fa; --sub: #9aa3b4; --accent: #ff8a00; --warn: #ffb4a8; --warnbg: #2a1414; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; line-height: 1.8; }
+  header { padding: 18px 16px; border-bottom: 1px solid var(--line); }
+  header a { color: var(--text); text-decoration: none; font-weight: 700; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  .notice { background: var(--warnbg); border: 1px solid #5a2a2a; border-radius: 12px; padding: 24px 20px; }
+  h1 { font-size: 1.45rem; line-height: 1.5; margin: 0 0 6px; }
+  .date { color: var(--sub); margin: 0 0 20px; }
+  h2 { font-size: 1.12rem; margin: 28px 0 8px; color: var(--accent); }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 12px; padding-left: 1.4em; }
+  .strong { color: var(--warn); font-weight: 700; }
+  .status { display: inline-block; margin: 8px 0 16px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); }
+  .notice a { color: var(--accent); }
+  .links { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 16px; }
+  .links a { color: var(--accent); }
+  footer { color: var(--sub); text-align: center; padding: 24px 16px; border-top: 1px solid var(--line); font-size: .9rem; }
+  footer a { color: var(--sub); }
+</style>
+</head>
+<body>
+<header><a href="/">Sidekick Lab</a></header>
+<main>
+  <div class="notice" id="notice">
+    <h1>【重要】Sidekick Star 修正版（Ver.3.17）を公開しました — 旧版をお使いの方へ</h1>
+    <p class="date">2026年12月3日（最初のお知らせ：2026年10月28日）</p>
+    <p class="status">元画像を削除するおそれがあった問題を修正した Sidekick Star Ver.3.17（2026-12-03版）を公開し、ダウンロードと購入を再開しました。</p>
+
+    <p>2026年10月28日にお知らせしたとおり、Sidekick Star の旧版には、特定のフォルダ構成と設定の組み合わせにより、元の写真を含むフォルダが削除されるおそれがありました。削除されたファイルは、ごみ箱に入りません。</p>
+    <p>2026年10月17日公開版（Core版を含む）と9月3日版で、この問題を確認しています。それより前の公開版にも、同じ問題が含まれる可能性があります。</p>
+    <p class="strong">旧版は使用をやめ、修正版（Ver.3.17）に入れ替えてください。</p>
+
+    <h2>入れ替えの方法</h2>
+    <ol>
+      <li><a href="/register-dl?product=star&amp;src=star-notice">ダウンロードページ</a>から、修正版をダウンロードします。</li>
+      <li>マニュアルの「インストール」の章の手順で、旧版の Sidekick_Star フォルダを入れ替えます。マニュアル（日本語・PDF）は、修正版の ZIP の中にあり、<a href="/manual/マニュアル_SideKick_Star_JA.pdf" target="_blank" rel="noopener">サイトでも見られます</a>。</li>
+    </ol>
+
+    <h2>修正版で変わったこと（安全に関係する点）</h2>
+    <ul>
+      <li>元の写真を含むフォルダが削除されるおそれがあった問題を修正しました。</li>
+      <li>比較明スタックの「一時ファイルを自動削除する」で削除するのは、選んだ画像フォルダの中の temp フォルダです。削除するのは比較明スタックが正常に終わった後だけで、途中で止まったときは削除しません。</li>
+      <li>temp そのものが別の場所へのリンク（ジャンクション・シンボリックリンク）のときや、リンクかどうかを確かめられなかったときは、自動削除を行わず、何も消さずにお知らせします。</li>
+      <li>RAW 現像で「既存XMPを上書き」が OFF のときは、RAW の隣にある既存の .xmp を変更しません。</li>
+      <li>前回の比較明合成の最終画像を上書きする前に、確認の画面を出します。新しい画像の保存を確かめるまで、前回の画像は残します。</li>
+    </ul>
+
+    <h2>修正版を使うときの注意</h2>
+    <p>temp フォルダは Sidekick Star 専用です。temp には自分のファイルを置いたり、フォルダを作ったりしないでください。「一時ファイルを自動削除する」が ON のときは、temp の中の物は中身ごと全部削除され、ごみ箱に入りません。</p>
+    <p>大切な撮影データは、これまでどおり別の場所にもバックアップしておくことをおすすめします。</p>
+
+    <p>ご利用の皆様にはご心配とご不便をおかけし、申し訳ありませんでした。</p>
+    <p>Sidekick Lab</p>
+  </div>
+  <div class="links">
+    <a href="/sidekick-star">Sidekick Star の紹介ページへ</a>
+    <a href="/changelog">更新履歴</a>
+    <a href="/en/star-download-paused">English</a>
+  </div>
+</main>
+<footer>
+  <a href="/privacy">プライバシーポリシー</a> &nbsp;·&nbsp; <a href="/legal">特定商取引法</a> &nbsp;·&nbsp; <a href="/faq">FAQ</a>
+</footer>
+</body>
+</html>

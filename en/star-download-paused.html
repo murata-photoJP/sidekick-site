@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Important: Sidekick Star fixed version (Ver.3.17) released — for users of earlier versions | Sidekick Lab</title>
+<meta name="description" content="Earlier versions of Sidekick Star could delete the folder containing your original photos under certain conditions. Ver.3.17 (2026-12-03 edition) fixes this problem. Please stop using earlier versions and replace them with the fixed version.">
+<link rel="canonical" href="https://www.sidekick-lab.com/en/star-download-paused">
+<link rel="alternate" hreflang="ja" href="https://www.sidekick-lab.com/star-download-paused">
+<link rel="alternate" hreflang="en" href="https://www.sidekick-lab.com/en/star-download-paused">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-K73T3Y352W"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-K73T3Y352W');
+</script>
+<style>
+  :root { --bg: #0a0a0d; --card: #16181f; --line: #252a36; --text: #f0f3fa; --sub: #9aa3b4; --accent: #ff8a00; --warn: #ffb4a8; --warnbg: #2a1414; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.7; }
+  header { padding: 18px 16px; border-bottom: 1px solid var(--line); }
+  header a { color: var(--text); text-decoration: none; font-weight: 700; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  .notice { background: var(--warnbg); border: 1px solid #5a2a2a; border-radius: 12px; padding: 24px 20px; }
+  h1 { font-size: 1.45rem; line-height: 1.4; margin: 0 0 6px; }
+  .date { color: var(--sub); margin: 0 0 20px; }
+  h2 { font-size: 1.12rem; margin: 28px 0 8px; color: var(--accent); }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 12px; padding-left: 1.4em; }
+  .strong { color: var(--warn); font-weight: 700; }
+  .status { display: inline-block; margin: 8px 0 16px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); }
+  .notice a { color: var(--accent); }
+  .links { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 16px; }
+  .links a { color: var(--accent); }
+  footer { color: var(--sub); text-align: center; padding: 24px 16px; border-top: 1px solid var(--line); font-size: .9rem; }
+  footer a { color: var(--sub); }
+</style>
+</head>
+<body>
+<header><a href="/en/">Sidekick Lab</a></header>
+<main>
+  <div class="notice" id="notice">
+    <h1>Important: Sidekick Star fixed version (Ver.3.17) released — for users of earlier versions</h1>
+    <p class="date">December 3, 2026 (first notice: October 28, 2026)</p>
+    <p class="status">Sidekick Star Ver.3.17 (2026-12-03 edition), which fixes the problem that could delete original images, is now available. Downloads and purchases have resumed.</p>
+
+    <p>As announced on October 28, 2026, earlier versions of Sidekick Star could delete the folder containing your original photos under a certain combination of folder layout and settings. Deleted files do not go to the Recycle Bin.</p>
+    <p>We confirmed this problem in the version released on October 17, 2026 (including Core) and in the September 3 version. Versions released before that may contain the same problem.</p>
+    <p class="strong">Please stop using earlier versions and replace them with the fixed version (Ver.3.17).</p>
+
+    <h2>How to replace it</h2>
+    <ol>
+      <li>Download the fixed version from the <a href="/register-dl?product=star&amp;src=star-notice&amp;lang=en">download page</a>.</li>
+      <li>Replace your existing Sidekick_Star folder by following the installation chapter of the manual. The manual is included in the fixed ZIP. The latest manual is the Japanese PDF (<a href="/manual/マニュアル_SideKick_Star_JA.pdf" target="_blank" rel="noopener">also available on this site</a>); the English PDF is an older edition.</li>
+    </ol>
+
+    <h2>What changed in the fixed version (safety)</h2>
+    <ul>
+      <li>The problem that could delete the folder containing your original photos has been fixed.</li>
+      <li>"Auto-delete temporary files" in Lighten Composite deletes the temp folder inside the image folder you selected. It deletes it only after Lighten Composite finishes normally; if the run stops partway, nothing is deleted.</li>
+      <li>If temp itself is a link to another location (a junction or symbolic link), or if it cannot be confirmed whether it is a link, the automatic deletion is skipped, nothing is deleted, and you are notified.</li>
+      <li>In RAW development, when "Overwrite existing XMP" is off, existing .xmp files next to your RAW files are not changed.</li>
+      <li>Before overwriting the previous final image of a lighten composite, a confirmation screen is shown. The previous image is kept until the new image has been saved.</li>
+    </ul>
+
+    <h2>Notes when using the fixed version</h2>
+    <p>The temp folder is for Sidekick Star only. Do not put your own files or create folders in temp. When "Auto-delete temporary files" is on, everything in temp is deleted and does not go to the Recycle Bin.</p>
+    <p>We still recommend keeping a backup of important shooting data in another location.</p>
+
+    <p>We apologize for the concern and inconvenience.</p>
+    <p>Sidekick Lab</p>
+  </div>
+  <div class="links">
+    <a href="/en/sidekick-star">Sidekick Star product page</a>
+    <a href="/en/changelog">Changelog</a>
+    <a href="/star-download-paused">日本語</a>
+  </div>
+</main>
+<footer>
+  <a href="/en/privacy">Privacy Policy</a> &nbsp;·&nbsp; <a href="/en/legal">Legal Notice</a> &nbsp;·&nbsp; <a href="/en/faq">FAQ</a>
+</footer>
+</body>
+</html>
