@@ -169,10 +169,20 @@
 
   var markerLayer = L.layerGroup().addTo(map);
 
+  // Q-1: 通知（#pm-status）と案内（#pm-cue）は、地図の中の下端へ移す。上端は［絞り込み］と拡大縮小が使うので重ねない
+  var overlayBottom = document.createElement("div");
+  overlayBottom.className = "pm-overlay-bottom";
+  overlayBottom.appendChild(statusEl);
+  overlayBottom.appendChild(cueEl);
+  map.getContainer().appendChild(overlayBottom);
+  L.DomEvent.disableClickPropagation(overlayBottom);
+
   // ---- 選択（表示だけ。open とは独立） ----
   var selectedIds = new Set();   // いま panel に出している計画（1 件 or 近くの計画の一覧）
   var lastGroup = null;          // 一覧から詳細へ進んだときの「一覧へ戻る」用
   var lastGroupAt = null;
+  var lastGroupScroll = 0;       // QM-375-I1: 一覧から詳細へ進む直前のスクロール位置（戻ったときに復元する）
+  var panelMode = null;          // Q-3: "list"（近くの計画の一覧）／"detail"（詳細・通知）／null（閉じている）
   // panel が開いて地図が狭くなっても、選んだ地点が見える範囲に残るようにする（表示だけ。open しない）
   function keepInView(at) {
     if (at) map.panInside(at, { padding: [48, 64], animate: false });
@@ -250,12 +260,23 @@
   var filterState = Filter.defaultState();
   var lastResult = null;   // { plans, truncatedCount, bounds }（最後に取得した表示範囲の計画。絞る前）
 
+  // Q-3: 絞り込みを変えたとき、開いている「この付近の撮影計画」の一覧を条件に合わせる（0 件になれば閉じる。詳細は触らない）
+  function syncGroupPanel() {
+    if (panelMode !== "list" || !lastGroup) return;
+    var now = Date.now();
+    var keep = lastGroup.filter(function (p) { return Filter.filterPlans([p], filterState, now).length > 0; });
+    if (keep.length === lastGroup.length) return;
+    if (keep.length === 0) hidePanel();
+    else showGroup(keep, lastGroupAt);
+  }
+
   function applyFilter() {
     if (!lastResult) { updateFilterUi(); return; }
     var b = lastResult.bounds;
     var shown = Filter.filterPlans(lastResult.plans, filterState, Date.now());
     render(shown);
     updateCue();
+    syncGroupPanel();
     var visible = shown.filter(function (p) { return b.contains([p.lat, p.lon]); }).length;
     updateFilterUi(visible);
     if (lastResult.truncatedCount > 0) {
@@ -517,6 +538,7 @@
     panelEl.hidden = true;
     panelBody.textContent = "";
     lastGroup = null;
+    panelMode = null;
     setSelected([]);
     map.invalidateSize({ pan: false });
   }
@@ -550,6 +572,7 @@
   function showGroup(plans, at) {
     lastGroup = plans;
     lastGroupAt = at;
+    panelMode = "list";
     panelBody.textContent = "";
     panelBody.appendChild(el("h2", "pm-panel-title", "この付近の撮影計画（" + plans.length + " 件）"));
     panelBody.appendChild(el("p", "pm-panel-lead", "見たい計画を選んでください。"));
@@ -570,7 +593,7 @@
     showPanel();
     setSelected(plans.map(function (p) { return p.plan_id; }));
     keepInView(at);
-    panelBody.scrollTop = 0;
+    panelEl.scrollTop = 0;
   }
 
   function backToGroup() {
@@ -579,12 +602,18 @@
     back.type = "button";
     var group = lastGroup;
     var groupAt = lastGroupAt;
-    back.addEventListener("click", function () { showGroup(group, groupAt); });
+    back.addEventListener("click", function () {
+      var scroll = lastGroupScroll;
+      showGroup(group, groupAt);
+      panelEl.scrollTop = scroll;   // QM-375-I1: 戻ったら、一覧の元の位置から続ける
+    });
     return back;
   }
 
   // 計画を明示的に開く（= activity）。fragment はここで初めて受け取る
   function openDetail(planId, at) {
+    if (panelMode === "list") lastGroupScroll = panelEl.scrollTop;
+    panelMode = "detail";
     panelBody.textContent = "";
     panelBody.appendChild(el("p", "pm-loading", "計画を開いています…"));
     showPanel();
@@ -632,7 +661,7 @@
         c.card.appendChild(report);
       }
       panelBody.appendChild(c.card);
-      panelBody.scrollTop = 0;
+      panelEl.scrollTop = 0;
     }).catch(function () {
       panelBody.textContent = "";
       panelBody.appendChild(el("h2", "pm-panel-title", "計画を開けませんでした"));
@@ -642,6 +671,7 @@
 
   // ---- hash の #plan（HD-PLANNERQRMAPENTRY-001）: 強調するだけ。openDetail も POST open も呼ばない ----
   function showPlanNotice(title, line, actionLabel, action) {
+    panelMode = "detail";
     panelBody.textContent = "";
     panelBody.appendChild(el("h2", "pm-panel-title", title));
     panelBody.appendChild(el("p", "pm-line", line));

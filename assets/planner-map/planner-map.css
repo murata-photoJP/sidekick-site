@@ -74,12 +74,17 @@ body { display: flex; flex-direction: column; }
 
 /* ---- panel と card ---- */
 .pm-panel { width: 380px; max-width: 100%; overflow-y: auto; background: var(--pm-bg);
-  border-left: 1px solid var(--pm-border); padding: 12px 14px 20px; position: relative; }
+  border-left: 1px solid var(--pm-border); padding: 0 14px 20px; position: relative; }
+/* GAP-FIX: sticky の top は panel の padding の内側から数える。上の padding を 0 にし、bar を panel の上端に貼る（上に隙間を作らない） */
 .pm-panel[hidden] { display: none; }
-.pm-panel-bar { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.pm-panel-bar { display: flex; justify-content: flex-end; align-items: center; margin: 0 -14px 4px; padding: 8px 14px; height: 52px;
+  position: sticky; top: 0; z-index: 2; background: var(--pm-bg); border-bottom: 1px solid var(--pm-border); }
 .pm-panel-close { border: 1px solid var(--pm-border); background: var(--pm-panel); min-height: 36px;
   border-radius: 6px; padding: 4px 12px; font-size: 0.9rem; cursor: pointer; }
 .pm-panel-title { font-size: 1.05rem; margin: 0 0 4px; }
+/* QM-375-F3: スクロールしても見出しと［閉じる］を見失わない（bar の高さ 52px の下に見出しを貼る。読み上げ専用の見出しは対象外） */
+#pm-panel-body > .pm-panel-title:not(.pm-visually-hidden) { position: sticky; top: 52px; z-index: 1; margin: 0 -14px 6px; padding: 6px 14px;
+  background: var(--pm-bg); }
 .pm-panel-lead { margin: 0 0 10px; color: var(--pm-muted); font-size: 0.88rem; }
 .pm-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pm-back { margin: 0 0 6px; padding: 4px 0; border: 0; background: none; color: var(--pm-action); font-size: 0.9rem; cursor: pointer; }
@@ -113,17 +118,20 @@ article.pm-card { margin-top: 6px; }
 .pm-loading { color: var(--pm-muted); }
 
 /* ---- status ---- */
-.pm-status { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 500;
+/* Q-1: 通知と案内は地図の下端に積む（右上の［絞り込み］・左上の拡大縮小と重ならない）。planner-map.js が地図の中へ移す */
+.pm-overlay-bottom { position: absolute; left: 0; right: 0; bottom: 28px; z-index: 900; display: flex; flex-direction: column;
+  align-items: center; gap: 6px; padding: 0 16px; pointer-events: none; }
+.pm-status { position: static; pointer-events: auto;
   background: rgba(255, 255, 255, 0.96); border: 1px solid var(--pm-border); border-radius: 8px; padding: 8px 12px;
-  font-size: 0.9rem; max-width: calc(100% - 32px); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+  font-size: 0.9rem; max-width: 100%; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
 .pm-status[hidden] { display: none; }
 .pm-status[data-kind="error"] { color: var(--pm-error); border-color: var(--pm-error); }
 .pm-retry { margin-left: 8px; border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 6px;
   padding: 2px 8px; cursor: pointer; }
 
 /* ---- First Action Cue（G-3.3）: 地図の操作を妨げない小さな誘導。最初の選択で消える ---- */
-.pm-cue { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 450; margin: 0;
-  pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: calc(100% - 32px);
+.pm-cue { position: static; margin: 0;
+  pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 100%;
   padding: 8px 16px; border-radius: 999px; background: rgba(31, 41, 55, 0.88); color: #ffffff; text-align: center;
   font-size: 0.95rem; font-weight: 700; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
 .pm-cue[hidden] { display: none; }
@@ -183,10 +191,13 @@ article.pm-card { margin-top: 6px; }
   .pm-intro-legend { font-size: 0.78rem; gap: 2px; }
   .pm-legend { width: 20px; }
   .pm-legend svg { width: 16px; height: 20px; }
-  .pm-cue { bottom: 44px; font-size: 0.85rem; padding: 6px 14px; white-space: nowrap; }
+  .pm-overlay-bottom { bottom: 44px; }
+  .pm-cue { font-size: 0.85rem; padding: 6px 14px; white-space: nowrap; }
   .pm-cue-sub { display: none; }
   .pm-main { flex-direction: column; }
-  .pm-panel { width: 100%; max-height: 52vh; border-left: 0; border-top: 1px solid var(--pm-border); }
+  /* QM-375-F1: 一覧・詳細を開いても地図が 150 px 前後に潰れないよう、panel は画面の約 38% まで、地図は 220 px 以上を残す */
+  #pm-map { min-height: 220px; }
+  .pm-panel { width: 100%; max-height: 38vh; max-height: 38dvh; border-left: 0; border-top: 1px solid var(--pm-border); }
 }
 @media (prefers-reduced-motion: reduce) {
   .pm-marker { transition: none; }
