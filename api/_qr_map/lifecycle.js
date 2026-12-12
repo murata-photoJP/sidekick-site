@@ -4,7 +4,7 @@
 //   active（Map / 詳細に出る）= state == "published" && now < expires_at   ← expired は state にしない
 //   登録: expires_at = add6(published_at)（余裕なし）
 //   activity = 詳細を明示的に開いたときだけ（R11）: T = add6(now)。T > expires_at のときだけ expires_at = T + 24 時間
-//   物理削除の対象 = published は expires_at から 30 日（案 C／暫定）、unpublished / removed はなってから 30 日
+//   物理削除の対象 = published は expires_at から 30 日（案 C・正式採用（Human 2026-12-12 10:26 PI-4））、unpublished / removed はなってから 30 日
 //   delete_after を document に持たせ、状態が変わるたびに書き直す（cleanup は delete_after <= now の 1 query）
 "use strict";
 

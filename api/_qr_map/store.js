@@ -367,7 +367,7 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
   }
 
   // 運営による掲載停止（HTTP には出さない。運用 script / test から呼ぶ）
-  //   12-b（案 C／暫定）: 停止のくり返しや取り下げ後の停止で、削除を遅らせない
+  //   12-b（案 C・正式採用（Human 2026-12-12 10:26 PI-4））: 停止のくり返しや取り下げ後の停止で、削除を遅らせない
   //   - removed をもう一度停止: 何も書かない（changed: false）
   //   - unpublished（利用者が取り下げ済み）の停止: state = removed。delete_after = min(今の値, now + 30 日)、state_changed_at は書かない
   async function removeByOperator({ planId, nowMs }) {
