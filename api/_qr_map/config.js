@@ -43,7 +43,13 @@ const CONSTANTS = Object.freeze({
   PRODUCTION_PROJECT_IDS: Object.freeze(["sidekick-map-prod"]),
   // G-5.1: 物理削除 1 回あたりの上限（collection ごと）。Vercel Cron（1 日 1 回）で少しずつ消す
   CLEANUP_BATCH_LIMIT: 200,
-  ALLOWED_ORIGINS: Object.freeze(["https://www.sidekick-lab.com"])
+  ALLOWED_ORIGINS: Object.freeze(["https://www.sidekick-lab.com"]),
+  // X-3（QR-25 案 A の site 側。Human 2026-12-12 09:33 案 B、09:36 承認）。β1.05 は flag が両方 OFF で、何も読まず何も保存しない
+  COLLECTION_ISSUER_REGISTRATIONS: "qr_map_issuer_registrations",
+  ISSUER_REGISTRATION_DAYS: 365,       // BR-HD-7（承認）: 作成から 1 年。掲載中の plan があれば cleanup で残す
+  // register の日次上限（publish とは別の counter doc: register-YYYY-MM-DD）。200 は **暫定値**（Human 10:22）。
+  // 環境変数 QR_MAP_DAILY_REGISTER_LIMIT で変えられる。β1.06 で有効にする前に再評価する
+  DEFAULT_DAILY_REGISTER_LIMIT: 200
 });
 
 // Vercel の実行環境（system environment variable）。"production" / "preview" / "development"。
@@ -55,6 +61,7 @@ function vercelEnv(env) {
 // 環境変数を読む（毎回読む: test が env を切り替えられるように）
 function readEnv(env = process.env) {
   const limit = Number.parseInt(env.QR_MAP_DAILY_PUBLISH_LIMIT || "", 10);
+  const registerLimit = Number.parseInt(env.QR_MAP_DAILY_REGISTER_LIMIT || "", 10);
   return {
     // circuit breaker: 文字列 "true" のときだけ publish を受ける（未設定 = 停止。fail-closed）
     publishEnabled: env.QR_MAP_PUBLISH_ENABLED === "true",
@@ -71,6 +78,11 @@ function readEnv(env = process.env) {
     // G-5.1: 物理削除（cleanup）の明示 switch と Vercel Cron の secret。どちらか無ければ cleanup は動かない
     cleanupEnabled: env.QR_MAP_CLEANUP_ENABLED === "true",
     cronSecret: String(env.CRON_SECRET || ""),
+    // X-3: 発行者の登録（register・register_release・issuer_unpublish）の受け付けと、publish の強制は別の flag（項目 5 承認）。
+    // どちらも文字列 "true" のときだけ ON（未設定・空・想定外の値は OFF。fail-closed）。β1.05 は両方 OFF
+    issuerRegisterEnabled: env.QR_MAP_ISSUER_REGISTER_ENABLED === "true",
+    issuerProofEnforce: env.QR_MAP_ISSUER_PROOF_ENFORCE === "true",
+    dailyRegisterLimit: Number.isInteger(registerLimit) && registerLimit >= 0 ? registerLimit : CONSTANTS.DEFAULT_DAILY_REGISTER_LIMIT,
     // local 確認用 server（http://127.0.0.1:port）の Origin。emulator 専用の設定でだけ効き、
     // Vercel の preview / production では常に無視する（G-5.1）
     devAllowedOrigins: env.QR_MAP_REQUIRE_EMULATOR === "1" && !["production", "preview"].includes(vercelEnv(env))

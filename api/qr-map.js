@@ -7,6 +7,10 @@
 //   POST /api/qr-map?op=unpublish  { plan_id, manage_token }                        → 200 { plan_id, state, changed }（期限切れは state:"expired", changed:false）
 //   POST /api/qr-map?op=open       { plan_id }   詳細を明示的に開く（= activity）   → 200 { fragment, ... }
 //   GET  /api/qr-map?op=tile&z=&x=&y=           1 data tile 分（activity は更新しない）
+//   X-3（β1.05 は flag OFF で 503 REGISTER_DISABLED）:
+//   POST /api/qr-map?op=register          { payload_sha256, commitment, registration_key } → 201 / 200 replayed / 409
+//   POST /api/qr-map?op=register_release  { payload_sha256, issuer_proof }                 → 200 { released, changed }
+//   POST /api/qr-map?op=issuer_unpublish  { payload_sha256, issuer_proof }                 → 200 { changed, more }
 //
 // 詳細は POST にする: link の先読みや crawler の GET で掲載期限が延びないように。
 // 保存も log もしないもの: IP / IP hash / User-Agent / raw token / fragment の中身。
@@ -78,11 +82,15 @@ async function handler(req, res) {
       const body = parsed.value;
       const store = storeFactory(env);
       if (op === "publish") {
-        const result = await store.publish({
+        const publishArgs = {
           fragment: body.fragment,
           idempotencyKey: body.idempotency_key,
           consentVersion: body.consent_version
-        });
+        };
+        // X-3: issuer_proof は、受け付けか強制の flag が ON のときだけ渡す（両方 OFF の β1.05 では store への引数も今と同じ）
+        const issuerCfg = readEnv(env);
+        if (issuerCfg.issuerRegisterEnabled || issuerCfg.issuerProofEnforce) publishArgs.issuerProof = body.issuer_proof;
+        const result = await store.publish(publishArgs);
         return send(res, result.replayed ? 200 : 201, result);
       }
       if (op === "unpublish") {
@@ -91,6 +99,28 @@ async function handler(req, res) {
       }
       const detail = await store.openDetail({ planId: body.plan_id });
       return send(res, 200, detail);
+    }
+
+    // X-3（QR-25 案 A の site 側。Human 2026-12-12 09:33 案 B・09:36 承認）。受け付けの flag
+    // QR_MAP_ISSUER_REGISTER_ENABLED が OFF（β1.05）の間は、Firestore の接続も作らずに 503 を返す
+    if (op === "register" || op === "register_release" || op === "issuer_unpublish") {
+      if (req.method !== "POST") { res.setHeader("Allow", "POST"); return send(res, 405, { error: "METHOD_NOT_ALLOWED" }); }
+      if (!readEnv(env).issuerRegisterEnabled) return send(res, 503, { error: "REGISTER_DISABLED" });
+      if (!isJsonRequest(req)) return send(res, 415, { error: "UNSUPPORTED_MEDIA_TYPE" });
+      const parsed = readJsonBody(req);
+      if (parsed.error) return send(res, parsed.error === "BODY_TOO_LARGE" ? 413 : 400, { error: parsed.error });
+      const body = parsed.value;
+      const store = storeFactory(env);
+      if (op === "register") {
+        const result = await store.register({
+          payloadSha256: body.payload_sha256, commitment: body.commitment, registrationKey: body.registration_key
+        });
+        return send(res, result.replayed ? 200 : 201, result);
+      }
+      if (op === "register_release") {
+        return send(res, 200, await store.registerRelease({ payloadSha256: body.payload_sha256, issuerProof: body.issuer_proof }));
+      }
+      return send(res, 200, await store.issuerUnpublish({ payloadSha256: body.payload_sha256, issuerProof: body.issuer_proof }));
     }
 
     return send(res, 404, { error: "UNKNOWN_OP" });

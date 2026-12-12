@@ -8,12 +8,13 @@
 // 保存しないもの: raw manage_token / raw idempotency_key / IP / IP hash / User-Agent。
 "use strict";
 
-const { CONSTANTS, readEnv } = require("./config");
+const { CONSTANTS, DAY_MS, readEnv } = require("./config");
 const { newPlanId, newManageToken, sha256Hex, tokenMatches, PLAN_ID_RE, IDEMPOTENCY_KEY_RE } = require("./tokens");
 const { parsePublishableFragment, SharePlanError } = require("./shareplan");
 const { tileKeysFor, parseTileRequest } = require("./tiles");
 const lifecycle = require("./lifecycle");
 const { categoriesOfDocument } = require("./discovery");
+const issuer = require("./issuer");
 
 class QrMapError extends Error {
   constructor(code, status) {
@@ -60,11 +61,13 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
   const plans = db.collection(CONSTANTS.COLLECTION_PLANS);
   const idempotency = db.collection(CONSTANTS.COLLECTION_IDEMPOTENCY);
   const counters = db.collection(CONSTANTS.COLLECTION_COUNTERS);
+  // X-3: 発行者の登録。flag が OFF の間は collection の参照も作らない（関数にして、使うときだけ呼ぶ）
+  const registrations = () => db.collection(CONSTANTS.COLLECTION_ISSUER_REGISTRATIONS);
   const ts = (ms) => Timestamp.fromMillis(ms);
   // 期限で判定する処理の時刻は transaction の中で取る（再試行のときに古い時刻で期限の内と判定しない）
   const currentMs = (nowMs) => (nowMs === undefined ? clock() : nowMs);
 
-  async function publish({ fragment, idempotencyKey, consentVersion, nowMs = Date.now() }) {
+  async function publish({ fragment, idempotencyKey, consentVersion, issuerProof, nowMs = Date.now() }) {
     const cfg = readEnv(env);
     if (!cfg.publishEnabled) throw new QrMapError("PUBLISH_DISABLED", 503);
     if (typeof consentVersion !== "string" || !CONSTANTS.CONSENT_VERSIONS.includes(consentVersion)) {
@@ -109,6 +112,21 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
         };
       }
 
+      // X-3（QR-25 案 A の判定 4）。照合順 X（R-18 (3)）: idempotency の再送の判定（上）が先。
+      // flag が両方 OFF の間は、登録を読まず、plan doc も今と同じ形のまま（β1.05）。
+      // 受け付けが ON なら照合して一致した plan に issuer_registration_id を付ける。拒否は強制が ON のときだけ。
+      // 能力を申告しない Planner への code は prefix 付き（R-18 (2)）。403 の経路は入れない（項目 6、S-C が決まってから）
+      let issuerRegistrationId = null;
+      if (cfg.issuerRegisterEnabled || cfg.issuerProofEnforce) {
+        const regId = issuer.registrationDocId(parsed.snapshot.payload_sha256);
+        const regSnap = await tx.get(registrations().doc(regId));
+        const reg = regSnap.exists ? regSnap.data() : null;
+        if (reg && reg.state === "active") {
+          if (issuer.issuerProofMatches(issuerProof, reg.commitment)) issuerRegistrationId = regId;
+          else if (cfg.issuerProofEnforce) throw new QrMapError("INVALID_SHAREPLAN:ISSUER_PROOF_REQUIRED", 400);
+        }
+      }
+
       const counterSnap = await tx.get(counterRef);
       const count = counterSnap.exists ? counterSnap.data().count || 0 : 0;
       if (count >= cfg.dailyPublishLimit) throw new QrMapError("PUBLISH_LIMIT_REACHED", 503);
@@ -133,6 +151,7 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
         delete_after: ts(lifecycle.deleteAfterFrom(expiresMs)),
         idempotency_key_sha256: idemRef.id
       };
+      if (issuerRegistrationId !== null) planDoc.issuer_registration_id = issuerRegistrationId;   // X-3（flag OFF では付かない）
       tx.create(plans.doc(planId), planDoc);
       tx.create(idemRef, {
         plan_id: planId,
@@ -170,6 +189,99 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
       });
       return { plan_id: planId, state: "unpublished", changed: true };
     });
+  }
+
+  // ---- X-3: 発行者の登録（QR-25 案 A、BR §3-1）。受け付けの flag が OFF なら、Firestore に触れる前に 503 ----
+  function requireRegisterEnabled() {
+    const cfg = readEnv(env);
+    if (!cfg.issuerRegisterEnabled) throw new QrMapError("REGISTER_DISABLED", 503);
+    return cfg;
+  }
+
+  // op=register { payload_sha256, commitment, registration_key }
+  //   新規 201 / 同じ commitment の再送 200 replayed / 違う commitment 409（誰が・いつは返さない）/ 形が違う 400
+  async function register({ payloadSha256, commitment, registrationKey, nowMs = Date.now() }) {
+    const cfg = requireRegisterEnabled();
+    if (typeof payloadSha256 !== "string" || !issuer.HEX64_RE.test(payloadSha256)
+        || typeof commitment !== "string" || !issuer.HEX64_RE.test(commitment)
+        || typeof registrationKey !== "string" || !IDEMPOTENCY_KEY_RE.test(registrationKey)) {
+      throw new QrMapError("INVALID_REGISTRATION", 400);
+    }
+    // BR-HD-11 (b)（Human 10:22）: 掲載中の QR の後からの登録を拒む。強制 OFF のときは判定しない（Firestore も読まない）
+    if (cfg.issuerProofEnforce
+        && !(await issuer.registrationAllowedByListingPolicy({ plans, payloadSha256, nowMs, isActive: lifecycle.isActive }))) {
+      throw new QrMapError("REGISTRATION_NOT_ALLOWED", 409);
+    }
+    const regRef = registrations().doc(issuer.registrationDocId(payloadSha256));
+    const counterRef = counters.doc("register-" + new Date(nowMs).toISOString().slice(0, 10));
+    return db.runTransaction(async (tx) => {
+      const regSnap = await tx.get(regRef);
+      if (regSnap.exists) {
+        if (regSnap.data().commitment === commitment) return { registered: true, replayed: true };
+        throw new QrMapError("REGISTRATION_EXISTS", 409);
+      }
+      const counterSnap = await tx.get(counterRef);
+      const count = counterSnap.exists ? counterSnap.data().count || 0 : 0;
+      if (count >= cfg.dailyRegisterLimit) throw new QrMapError("REGISTER_LIMIT_REACHED", 503);
+      tx.create(regRef, {
+        schema: "qr_map_issuer_registration/1",
+        commitment,
+        registration_key_sha256: sha256Hex("qr25-registration-key/1:" + registrationKey),
+        state: "active",
+        created_at: ts(nowMs),
+        state_changed_at: ts(nowMs),
+        delete_after: ts(nowMs + CONSTANTS.ISSUER_REGISTRATION_DAYS * DAY_MS)
+      });
+      tx.set(counterRef, { count: count + 1, delete_after: ts(lifecycle.deleteAfterFrom(nowMs)) });
+      return { registered: true, replayed: false };
+    });
+  }
+
+  // 登録を引いて k を照合する。未登録・形が違う・不一致は同じ NOT_FOUND（存在を推測させない）
+  async function matchedRegistration(tx, payloadSha256, issuerProof) {
+    if (typeof payloadSha256 !== "string" || !issuer.HEX64_RE.test(payloadSha256)) throw NOT_FOUND();
+    const regRef = registrations().doc(issuer.registrationDocId(payloadSha256));
+    const snap = await tx.get(regRef);
+    if (!snap.exists || !issuer.issuerProofMatches(issuerProof, snap.data().commitment)) throw NOT_FOUND();
+    return { regRef, reg: snap.data() };
+  }
+
+  // op=register_release { payload_sha256, issuer_proof }（BR-HD-9 承認）: 「この QR は誰でも載せてよい」に戻す
+  async function registerRelease({ payloadSha256, issuerProof, nowMs }) {
+    requireRegisterEnabled();
+    return db.runTransaction(async (tx) => {
+      const { regRef, reg } = await matchedRegistration(tx, payloadSha256, issuerProof);
+      if (reg.state === "released") return { released: true, changed: false };
+      tx.update(regRef, { state: "released", state_changed_at: ts(currentMs(nowMs)) });
+      return { released: true, changed: true };
+    });
+  }
+
+  // op=issuer_unpublish { payload_sha256, issuer_proof }（HD-1 (ii)、BR-HD-6 承認 = unpublished）。
+  // 同じ issuer_registration_id の published を、利用者の取り下げと同じ状態にする（期限切れは書かない）
+  async function issuerUnpublish({ payloadSha256, issuerProof, nowMs }) {
+    requireRegisterEnabled();
+    const regId = await db.runTransaction(async (tx) => {
+      const { regRef } = await matchedRegistration(tx, payloadSha256, issuerProof);
+      return regRef.id;
+    });
+    const snap = await plans.where("issuer_registration_id", "==", regId).where("state", "==", "published")
+      .limit(CONSTANTS.CLEANUP_BATCH_LIMIT).get();
+    let changed = 0;
+    for (const d of snap.docs) {
+      const done = await db.runTransaction(async (tx) => {
+        const cur = await tx.get(d.ref);
+        if (!cur.exists) return false;
+        const doc = cur.data();
+        if (doc.state !== "published" || doc.issuer_registration_id !== regId) return false;
+        const now = currentMs(nowMs);
+        if (lifecycle.isExpired(doc, now)) return false;
+        tx.update(d.ref, { state: "unpublished", state_changed_at: ts(now), delete_after: ts(lifecycle.deleteAfterFrom(now)) });
+        return true;
+      });
+      if (done) changed += 1;
+    }
+    return { changed, more: snap.size >= CONSTANTS.CLEANUP_BATCH_LIMIT };
   }
 
   // 詳細を明示的に開く（= activity）。active でなければ NOT_FOUND
@@ -278,6 +390,26 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
         }
       }
     }
+    // X-3（BR-HD-7 承認）: 発行者の登録。受け付けの flag が OFF の間は読まず、report の形も今のまま
+    if (readEnv(env).issuerRegisterEnabled) {
+      report.deleted.registrations = 0;
+      const snap = await registrations().where("delete_after", "<=", ts(nowMs)).orderBy("delete_after", "asc").limit(max).get();
+      if (snap.size >= max) report.more = true;
+      for (const d of snap.docs) {
+        const verdict = lifecycle.auxCleanupVerdict(d.data(), nowMs);
+        if (verdict === "malformed") { report.malformed += 1; continue; }
+        if (verdict !== "delete") { report.kept += 1; continue; }
+        // 掲載中の plan がある登録は残す（1 年の期限を、その掲載の間は延ばすのと同じ効果）
+        const listed = await plans.where("issuer_registration_id", "==", d.id).where("state", "==", "published").limit(5).get();
+        if (listed.docs.some((p) => lifecycle.isActive(p.data(), nowMs))) { report.kept += 1; continue; }
+        try {
+          await d.ref.delete({ lastUpdateTime: d.updateTime });
+          report.deleted.registrations += 1;
+        } catch (_) {
+          report.conflicts += 1;
+        }
+      }
+    }
     return report;
   }
 
@@ -286,7 +418,8 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
     return (await cleanupEligible(options)).deleted;
   }
 
-  return { publish, unpublish, openDetail, getTile, removeByOperator, cleanupEligible, deleteEligible };
+  return { publish, unpublish, openDetail, getTile, removeByOperator, cleanupEligible, deleteEligible,
+           register, registerRelease, issuerUnpublish };
 }
 
 module.exports = { createStore, QrMapError, publicView, idempotencyDocId, dayKey };
