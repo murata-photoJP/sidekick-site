@@ -11,6 +11,9 @@
 //   POST /api/qr-map?op=register          { payload_sha256, commitment, registration_key } → 201 / 200 replayed / 409
 //   POST /api/qr-map?op=register_release  { payload_sha256, issuer_proof }                 → 200 { released, changed }
 //   POST /api/qr-map?op=issuer_unpublish  { payload_sha256, issuer_proof }                 → 200 { changed, more }
+//   PI-1（β1.05 は flag QR_MAP_PAYLOAD_LOCK_ENABLED が OFF で、申告を読まない）: publish の body の publish_protocol が
+//   整数 2・3 で、同じ内容の掲載中の plan があれば 200 { result: "already_listed", listed_plan_id }。版 3 で発行者の証明が
+//   無ければ 403 ISSUER_PROOF_REQUIRED（X-3 の強制が ON のとき）
 //
 // 詳細は POST にする: link の先読みや crawler の GET で掲載期限が延びないように。
 // 保存も log もしないもの: IP / IP hash / User-Agent / raw token / fragment の中身。
@@ -90,8 +93,11 @@ async function handler(req, res) {
         // X-3: issuer_proof は、受け付けか強制の flag が ON のときだけ渡す（両方 OFF の β1.05 では store への引数も今と同じ）
         const issuerCfg = readEnv(env);
         if (issuerCfg.issuerRegisterEnabled || issuerCfg.issuerProofEnforce) publishArgs.issuerProof = body.issuer_proof;
+        // PI-1: publish_protocol は、lock の flag が ON のときだけ渡す（OFF の β1.05 では store への引数も今と同じ）
+        if (issuerCfg.payloadLockEnabled) publishArgs.publishProtocol = body.publish_protocol;
         const result = await store.publish(publishArgs);
-        return send(res, result.replayed ? 200 : 201, result);
+        // already_listed は何も作らないので 200（PP-5）。flag OFF では返らない
+        return send(res, result.replayed || result.result === "already_listed" ? 200 : 201, result);
       }
       if (op === "unpublish") {
         const result = await store.unpublish({ planId: body.plan_id, manageToken: body.manage_token });

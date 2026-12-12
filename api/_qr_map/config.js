@@ -49,7 +49,9 @@ const CONSTANTS = Object.freeze({
   ISSUER_REGISTRATION_DAYS: 365,       // BR-HD-7（承認）: 作成から 1 年。掲載中の plan があれば cleanup で残す
   // register の日次上限（publish とは別の counter doc: register-YYYY-MM-DD）。200 は **暫定値**（Human 10:22）。
   // 環境変数 QR_MAP_DAILY_REGISTER_LIMIT で変えられる。β1.06 で有効にする前に再評価する
-  DEFAULT_DAILY_REGISTER_LIMIT: 200
+  DEFAULT_DAILY_REGISTER_LIMIT: 200,
+  // PI-1（QR-24 X1 の lock・S-C。Human 2026-12-12 10:38）。β1.05 は flag OFF で、何も読まず何も保存しない
+  COLLECTION_PAYLOAD_LOCKS: "qr_map_payload_locks"
 });
 
 // Vercel の実行環境（system environment variable）。"production" / "preview" / "development"。
@@ -83,6 +85,9 @@ function readEnv(env = process.env) {
     issuerRegisterEnabled: env.QR_MAP_ISSUER_REGISTER_ENABLED === "true",
     issuerProofEnforce: env.QR_MAP_ISSUER_PROOF_ENFORCE === "true",
     dailyRegisterLimit: Number.isInteger(registerLimit) && registerLimit >= 0 ? registerLimit : CONSTANTS.DEFAULT_DAILY_REGISTER_LIMIT,
+    // PI-1: X1 の lock と S-C の申告の判定（PP-6）。文字列 "true" のときだけ ON。OFF の間は lock を読まず書かず、
+    // publish_protocol を読まない（申告の値によらず版 1 = 既存の応答）。β1.05 は OFF
+    payloadLockEnabled: env.QR_MAP_PAYLOAD_LOCK_ENABLED === "true",
     // local 確認用 server（http://127.0.0.1:port）の Origin。emulator 専用の設定でだけ効き、
     // Vercel の preview / production では常に無視する（G-5.1）
     devAllowedOrigins: env.QR_MAP_REQUIRE_EMULATOR === "1" && !["production", "preview"].includes(vercelEnv(env))

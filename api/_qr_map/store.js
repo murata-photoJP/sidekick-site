@@ -15,6 +15,7 @@ const { tileKeysFor, parseTileRequest } = require("./tiles");
 const lifecycle = require("./lifecycle");
 const { categoriesOfDocument } = require("./discovery");
 const issuer = require("./issuer");
+const payloadLock = require("./payload_lock");
 
 class QrMapError extends Error {
   constructor(code, status) {
@@ -63,12 +64,16 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
   const counters = db.collection(CONSTANTS.COLLECTION_COUNTERS);
   // X-3: 発行者の登録。flag が OFF の間は collection の参照も作らない（関数にして、使うときだけ呼ぶ）
   const registrations = () => db.collection(CONSTANTS.COLLECTION_ISSUER_REGISTRATIONS);
+  // PI-1: X1 の lock。flag が OFF の間は collection の参照も作らない
+  const locks = () => db.collection(CONSTANTS.COLLECTION_PAYLOAD_LOCKS);
   const ts = (ms) => Timestamp.fromMillis(ms);
   // 期限で判定する処理の時刻は transaction の中で取る（再試行のときに古い時刻で期限の内と判定しない）
   const currentMs = (nowMs) => (nowMs === undefined ? clock() : nowMs);
 
-  async function publish({ fragment, idempotencyKey, consentVersion, issuerProof, nowMs = Date.now() }) {
+  async function publish({ fragment, idempotencyKey, consentVersion, issuerProof, publishProtocol, nowMs = Date.now() }) {
     const cfg = readEnv(env);
+    // PI-1（PP-6）: flag が OFF なら、申告の値によらず版 1（publishProtocol を読まない）
+    const protocol = cfg.payloadLockEnabled ? payloadLock.declaredProtocol(publishProtocol) : 1;
     if (!cfg.publishEnabled) throw new QrMapError("PUBLISH_DISABLED", 503);
     if (typeof consentVersion !== "string" || !CONSTANTS.CONSENT_VERSIONS.includes(consentVersion)) {
       throw new QrMapError("CONSENT_REQUIRED", 400);
@@ -123,7 +128,32 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
         const reg = regSnap.exists ? regSnap.data() : null;
         if (reg && reg.state === "active") {
           if (issuer.issuerProofMatches(issuerProof, reg.commitment)) issuerRegistrationId = regId;
-          else if (cfg.issuerProofEnforce) throw new QrMapError("INVALID_SHAREPLAN:ISSUER_PROOF_REQUIRED", 400);
+          else if (cfg.issuerProofEnforce) {
+            // PI-1 PP-2（X-3 項目 6）: 版 3 を申告した Planner にだけ 403。それ以外（申告なし・版 2・flag OFF）は今の prefix 付き 400
+            if (protocol >= 3) throw new QrMapError("ISSUER_PROOF_REQUIRED", 403);
+            throw new QrMapError("INVALID_SHAREPLAN:ISSUER_PROOF_REQUIRED", 400);
+          }
+        }
+      }
+
+      // PI-1（X1 の lock と S-C、PP-4）。判定の順: 同じ key の replay（上）→ X-3 の照合（上）→ lock → 1 日の上限（下）。
+      // flag が OFF の間は lock を読まず書かない（既存の応答と挙動）。
+      //   - lock の plan が active で、版 2 以上の申告: already_listed（何も作らない・何も書かない。上限にも数えない）
+      //   - lock の plan が active で、申告なし・版 1: 今と同じく新しい plan を作る。lock は元の plan のまま書き換えない
+      //   - lock が無い・lock の plan が無いか active でない: 新しい plan を作り、lock を新しい plan に向ける（下の tx.set）
+      let lockRef = null;
+      let lockedActivePlanId = null;
+      if (cfg.payloadLockEnabled) {
+        lockRef = locks().doc(payloadLock.lockDocId(parsed.snapshot.payload_sha256));
+        const lockSnap = await tx.get(lockRef);
+        const lockedId = lockSnap.exists ? lockSnap.data().plan_id : null;
+        if (typeof lockedId === "string" && PLAN_ID_RE.test(lockedId)) {
+          const lockedSnap = await tx.get(plans.doc(lockedId));
+          if (lockedSnap.exists && lifecycle.isActive(lockedSnap.data(), nowMs)) lockedActivePlanId = lockedId;
+        }
+        if (lockedActivePlanId !== null && protocol >= 2) {
+          // PP-5: 識別子は listed_plan_id（plan_id の名前にしない）。token・期限・replayed は返さない（所有者として扱わない）
+          return { result: "already_listed", listed_plan_id: lockedActivePlanId };
         }
       }
 
@@ -160,6 +190,7 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
         delete_after: ts(lifecycle.deleteAfterFrom(nowMs))
       });
       tx.set(counterRef, { count: count + 1, delete_after: ts(lifecycle.deleteAfterFrom(nowMs)) });
+      if (lockRef !== null && lockedActivePlanId === null) tx.set(lockRef, { plan_id: planId });   // PI-1（flag OFF では書かない）
       return {
         plan_id: planId,
         manage_token: manageToken,
@@ -371,6 +402,26 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
       deleted: { plans: 0, idempotency: 0, counters: 0 },
       kept: 0, malformed: 0, conflicts: 0, more: false
     };
+    // PI-1: lock は plan と一緒に消す（lock の保存期間が plan を超えない。QR23 X1）。flag が OFF の間は読まず、report の形も今のまま
+    const lockCleanup = readEnv(env).payloadLockEnabled;
+    if (lockCleanup) report.deleted.locks = 0;
+    async function deleteLockOf(planId, planDoc) {
+      const sha = planDoc && planDoc.snapshot ? planDoc.snapshot.payload_sha256 : null;
+      if (typeof sha !== "string" || !issuer.HEX64_RE.test(sha)) return;
+      const ref = locks().doc(payloadLock.lockDocId(sha));
+      try {
+        const removed = await db.runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          // 別の plan に書き換わった lock は消さない（X1-7）
+          if (!snap.exists || snap.data().plan_id !== planId) return false;
+          tx.delete(ref);
+          return true;
+        });
+        if (removed) report.deleted.locks += 1;
+      } catch (_) {
+        report.conflicts += 1;   // 次回の cleanup では plan が無いので、この lock は残る。lock の plan が無ければ publish は新しく作る（害は無い）
+      }
+    }
     for (const [name, col, verdictOf] of [
       ["plans", plans, lifecycle.planCleanupVerdict],
       ["idempotency", idempotency, lifecycle.auxCleanupVerdict],
@@ -387,7 +438,9 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
           report.deleted[name] += 1;
         } catch (_) {
           report.conflicts += 1; // 読んだ後に更新された・既に消えた: 消さない（次回の判定に任せる）
+          continue;
         }
+        if (lockCleanup && name === "plans") await deleteLockOf(d.id, d.data());
       }
     }
     // X-3（BR-HD-7 承認）: 発行者の登録。受け付けの flag が OFF の間は読まず、report の形も今のまま
