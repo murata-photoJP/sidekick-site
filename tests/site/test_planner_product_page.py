@@ -35,7 +35,7 @@ EN_KEY = "en/sidekick-planner"
 # release_acceptance.json（record_version 4）の artifact_identity。ページ作成時に
 # canonical の dist/rc13/Sidekick Planner/SidekickPlanner.exe で再計算して一致を確認した値。
 RC13_EXE_SHA256 = "709afc4e8a7b3ecd0073fc3926566b570a8c0fc8519080231ba598f18c720af7"
-PRODUCT_VERSION = "1.0.0-beta.5"   # β1.04 = RC28（2026-11-20 公開予定）。β1.03 = 1.0.0-beta.4 = 正式RC27（2026-10-27）。β1.02 = 1.0.0-beta.3 = RC15（自作 AI-16567）。β1.01 = 1.0.0-beta.2 / β1.00 = 1.0.0-beta.1 は history
+PRODUCT_VERSION = "1.0.0-beta.6"   # β1.05 = build 1.0.0-beta.6+20261216T004451Z.gf7132e1（Human 決定 108）。β1.04 = 1.0.0-beta.5 = RC28（2026-11-20 公開予定）。β1.03 = 1.0.0-beta.4 = 正式RC27（2026-10-27）。β1.02 = 1.0.0-beta.3 = RC15（自作 AI-16567）。β1.01 = 1.0.0-beta.2 / β1.00 = 1.0.0-beta.1 は history
 
 # HD-PLANNERBETA1GENERICSURFACE-009: β1.00 の public surface に出さない語。
 # β1.02（HD-PLANNERSHAREV2-034 / -037 で星景・風景が public、Human 指示 2026-10-02）: 星景・天の川・太陽・月・Milky Way・
@@ -122,11 +122,11 @@ def test_beta_facts(rendered: dict[str, str], key: str) -> None:
     html = rendered[key]
     assert PRODUCT_VERSION in html                    # 版
     assert "64-bit" in html                           # HD-OS-01
-    assert "2026" in html and ("12月31日" in html or "31 December 2026" in html)  # HD-LR-40 / HD-PLANNERBETAEXPIRYEXTENSION-001
+    assert "2027" in html and ("2027年3月31日" in html or "31 March 2027" in html)  # HD-LR-40 / HD-PLANNERBETAEXPIRYEXTENSION-001 / β1.05（Human 決定 106 ④・108）
     assert "SmartScreen" in html                      # HD-MC-13
     # 2026-09-20 Human Review（AI-11250）: SHA-256 はユーザー向け UI に出さない（内部検証には残す）
     assert "SHA-256" not in html.split("<main>", 1)[1]
-    assert "2GB" in html or "2 GB" in html            # package_total_bytes ≈ 1.94 GiB
+    assert "2.4GB" in html or "2.4 GB" in html        # β1.05 の ZIP 2,411,994,126 B ≈ 2.4 GB（Human 決定 108「配布サイズ：約2.4GB」）
 
 
 def test_page_does_not_publish_a_download_url(rendered: dict[str, str]) -> None:
@@ -185,8 +185,8 @@ def test_register_dl_maps_planner_to_dl_planner() -> None:
     source = (REPO_ROOT / "register-dl.html").read_text(encoding="utf-8")
     assert re.search(r"planner:\s*'/dl-planner'", source)
     assert re.search(r"planner:\s*'Sidekick_Planner'", source)
-    assert re.search(r"planner:\s*'1\.0\.0-beta\.5'", source), "register-dl の PRODUCT_VERSIONS は release の product_version"
-    assert "Sidekick Planner β1.04" in source
+    assert re.search(r"planner:\s*'1\.0\.0-beta\.6'", source), "register-dl の PRODUCT_VERSIONS は release の product_version"
+    assert "Sidekick Planner β1.05" in source
     assert (REPO_ROOT / "dl-planner.html").exists()
 
 
@@ -199,8 +199,11 @@ def test_register_dl_maps_planner_to_dl_planner() -> None:
 # β1.02（RC15、340c2d93…）は R2 に保存したまま導線から外す。
 # β1.04 Web 候補（2026-11-17）: RC28 の distribution package（Sidekick_Planner_1.0.0-beta.5_f4a3997.zip、1ac6e6a1…、R2 upload・public 全体 sha256 照合済み）。
 # 正本は Planner 側 manifests/release/distribution_package_Sidekick_Planner_1.0.0-beta.5_f4a3997.identity.json（自作 c9b21d5c7）。β1.03（正式RC27、64d44de4…）は R2 に保存したまま導線から外す。
-PLANNER_ZIP_URL = "https://pub-123781c638d64762ac2e397ce0e98259.r2.dev/Sidekick_Planner_1.0.0-beta.5_f4a3997.zip"
-PLANNER_ZIP_SHA256 = "1ac6e6a18e5e5ef102173df33a517d1611f11d521a8c5bd0ec15565be7449e59"
+# β1.05 Web 候補（2026-12-16、Human 決定 108）: 正式 build の distribution package（Sidekick_Planner_1.0.0-beta.6_f7132e1.zip、
+# 2,411,994,126 B、8e2317a0…）。R2 upload・public 照合は未実施（URL は反映前に upload 後の実 URL と照合して確定）。
+# β1.04（RC28、1ac6e6a1…）は R2 に保存したまま導線から外す。
+PLANNER_ZIP_URL = "https://pub-123781c638d64762ac2e397ce0e98259.r2.dev/Sidekick_Planner_1.0.0-beta.6_f7132e1.zip"
+PLANNER_ZIP_SHA256 = "8e2317a0da8dc667a36c431a67fec979e7c6c4cd6e7555e1042608e35a790e4e"
 
 
 def test_dl_planner_points_at_the_verified_distribution_package() -> None:
@@ -213,7 +216,8 @@ def test_dl_planner_points_at_the_verified_distribution_package() -> None:
     zips = set(re.findall(r'https?://\S+?\.zip', source))
     assert zips == {PLANNER_ZIP_URL}, f"配布 URL は R2 の Planner object 1 つだけ: {zips}"
     assert "pub-123781c638d64762ac2e397ce0e98259.r2.dev" in PLANNER_ZIP_URL   # dl-star.html と同じ bucket
-    assert "Sidekick_Planner_1.0.0-beta.5_f4a3997.zip" in source.split("setAttribute('download'")[1][:80]
+    assert "Sidekick_Planner_1.0.0-beta.6_f7132e1.zip" in source.split("setAttribute('download'")[1][:80]
+    assert "Sidekick_Planner_1.0.0-beta.5_f4a3997.zip" not in source.split("const PLANNER_DOWNLOAD_URL")[1].split(";")[0]
     assert "Sidekick_Planner_1.0.0-beta.4_58f03e7.zip" not in source.split("const PLANNER_DOWNLOAD_URL")[1].split(";")[0]
     assert "Sidekick_Planner_1.0.0-beta.3_f07d84f.zip" not in source.split("const PLANNER_DOWNLOAD_URL")[1].split(";")[0]
     assert "Sidekick_Planner_1.0.0-beta.2_c3faa92.zip" not in source.split("const PLANNER_DOWNLOAD_URL")[1].split(";")[0]
@@ -296,19 +300,26 @@ def test_terms_section3_states_expiry_after_the_planned_end_date_ja_en() -> None
     """Terms 第3条: 2026-10-31 日本時間、β1.01 以降は期限後起動不可、延長は新しいβ版、告知だけでは期限は変わらない。
     EN は JA の忠実 localization。β1.00 へ遡及しない（「β1.01 以降」/ "beta 1.01 and later"）。"""
     ja = _page("planner-terms.html"); en = _page("en/planner-terms.html")
-    assert "2026年12月31日</strong>（日本時間。現時点の終了予定日）" in ja   # β1.04（Human 2026-11-17：終了予定日だけ変更）
-    assert "最終更新日：2026年11月20日" in ja
-    assert "終了予定日を過ぎると、本β版（β1.01 以降）は起動できなくなり、通常の機能を利用できなくなります。" in ja
+    # β1.05（Human 決定 106 ④・108、2026-12-08 案 B）: 版ごとの利用期限。β1.05 は 2027-03-31、β1.04 は 2026-12-31 のまま。
+    assert "β1.05（1.0.0-beta.6。現在配布している版）：<strong>2027年3月31日</strong>まで" in ja
+    assert "β1.04（1.0.0-beta.5）：<strong>2026年12月31日</strong>まで" in ja
+    assert "2027年3月31日</strong>。日本時間。現時点の終了予定日）" in ja
+    assert "最終更新日：2026年12月16日" in ja   # 公開日に合わせて反映時に差し替える（BETA105_SITE_CHANGESET_20261216_v1.md）
+    assert "利用期限を過ぎると、その版（β1.01 以降）は起動できなくなり、通常の機能を利用できなくなります。" in ja
     assert "延長後の終了予定日を組み込んだ新しいβ版を配布します" in ja
     assert "このページの告知だけでは変わりません" in ja
-    assert "December 31, 2026</strong> (Japan time; the currently planned end date)" in en
-    assert "Last updated: November 20, 2026" in en
-    assert "After the planned end date, the Beta (beta 1.01 and later) can no longer be started and its normal functions can no longer be used." in en
+    assert "Beta 1.05 (1.0.0-beta.6, the version currently distributed): until <strong>March 31, 2027</strong>" in en
+    assert "Beta 1.04 (1.0.0-beta.5): until <strong>December 31, 2026</strong>" in en
+    assert "March 31, 2027</strong>, Japan time; the currently planned end date)" in en
+    assert "Last updated: December 16, 2026" in en
+    assert "After its expiry date, a version (beta 1.01 and later) can no longer be started and its normal functions can no longer be used." in en
     assert "we will distribute a new Beta version that carries the extended end date" in en
     assert "does not change by an announcement on this page alone" in en
-    # 第2段落（reset なし）と第12条（免責、拡張なし）は不変
-    assert "更新のたびに新しい提供期間が始まるものではありません" in ja
-    assert "an update does not start a new Beta period" in en
+    # 第2段落（新しい版で前の版の期限は変わらない。β1.05 以降すべてに 2027-03-31 を当てはめない＝12-08 Human）と第12条（免責、拡張なし）
+    assert "新しい版をダウンロードしても、それまでお使いの版の利用期限は変わりません" in ja
+    assert "新しい版の利用期限が前の版と同じになるとは限りません" in ja
+    assert "Downloading a new version does not change the expiry date of the version you have been using" in en
+    assert "a new version does not necessarily have the same expiry date as the previous one" in en
     assert "当方の故意または重大な過失による場合を除き" in ja
 
 
@@ -326,13 +337,15 @@ def test_privacy_9_1_discloses_local_last_seen_ja_en() -> None:
 def test_product_page_discloses_expiry_and_beta_1_02(rendered: dict[str, str], key: str) -> None:
     html = rendered[key]
     if key == JA_KEY:
-        assert "Sidekick Planner β1.04（1.0.0-beta.5）" in html
-        assert "終了予定日を過ぎると、β版（β1.01 以降）は起動できなくなります" in html
+        assert "Sidekick Planner β1.05（1.0.0-beta.6）" in html
+        assert "β1.05 は 2027年3月31日（日本時間、現時点の終了予定日）まで使えます。期限を過ぎると、この版は起動できなくなります。" in html
+        assert "β1.04 の利用期限は 2026年12月31日（日本時間）で、β1.05 を公開しても延びません。" in html
         assert "延長する場合は新しいβ版を配布します" in html
         assert "β1.00" not in html.split("<main>", 1)[1]
     else:
-        assert "Sidekick Planner Beta 1.04 (1.0.0-beta.5)" in html
-        assert "After the planned end date, the beta (beta 1.01 and later) can no longer be started." in html
+        assert "Sidekick Planner Beta 1.05 (1.0.0-beta.6)" in html
+        assert "Beta 1.05 can be used until 31 March 2027, Japan time (the currently planned end date); after that date this version can no longer be started." in html
+        assert "Beta 1.04 can be used until 31 December 2026, Japan time, and releasing beta 1.05 does not extend it." in html
         assert "an extension is delivered as a new beta version" in html
         assert "1.00" not in html.split("<main>", 1)[1]
 
@@ -341,8 +354,9 @@ def test_dl_planner_discloses_expiry_and_beta_1_02() -> None:
     source = (REPO_ROOT / "dl-planner.html").read_text(encoding="utf-8")
     body = source.split("<body>", 1)[1].split("<script>", 1)[0]
     assert "<dt>利用期限</dt>" in body
-    assert "2026年12月31日（日本時間）まで。期限を過ぎると、このβ版は起動できなくなります" in body
-    assert "Sidekick Planner β1.04（1.0.0-beta.5）" in body
+    assert "2027年3月31日（日本時間）まで。期限を過ぎると、このβ版は起動できなくなります" in body
+    assert "β1.04 の利用期限は 2026年12月31日（日本時間）で、β1.05 を公開しても延びません" in body
+    assert "Sidekick Planner β1.05（1.0.0-beta.6）" in body
     assert "β1.00" not in body
 
 
@@ -379,10 +393,10 @@ def test_beta_1_03_known_issues_and_changelog_ja_en(rendered: dict[str, str]) ->
 
 
 @pytest.mark.parametrize("key,label", [
-    ("index", '<div class="hc-name">Sidekick Planner β1.04</div>'),
-    ("en/index", '<div class="hc-name">Sidekick Planner Beta 1.04</div>'),
-    ("ichiro-murata", '<div class="prod-name">🗺️ Sidekick Planner β1.04</div>'),
-    ("en/ichiro-murata", '<div class="prod-name">🗺️ Sidekick Planner Beta 1.04</div>'),
+    ("index", '<div class="hc-name">Sidekick Planner β1.05</div>'),
+    ("en/index", '<div class="hc-name">Sidekick Planner Beta 1.05</div>'),
+    ("ichiro-murata", '<div class="prod-name">🗺️ Sidekick Planner β1.05</div>'),
+    ("en/ichiro-murata", '<div class="prod-name">🗺️ Sidekick Planner Beta 1.05</div>'),
 ])
 def test_product_cards_name_the_current_beta(key: str, label: str) -> None:
     """2026-10-27: β1.03 公開後もトップページと著者ページの製品カードが β1.00 のままだった（Human が本番で確認）。
@@ -390,14 +404,14 @@ def test_product_cards_name_the_current_beta(key: str, label: str) -> None:
     (html,) = bs.render_all(key).values()
     assert label in html
     body = re.sub(r"<!--.*?-->", "", html.split("<body", 1)[1], flags=re.S)   # 履歴コメントの β1.00 は対象外
-    assert not re.search(r"Sidekick Planner (β|Beta )1\.0[0-3]\b", body)
+    assert not re.search(r"Sidekick Planner (β|Beta )1\.0[0-4]\b", body)   # β1.05 で β1.04 も旧版（Human 決定 108）
 
 
 @pytest.mark.parametrize("key", [JA_KEY, EN_KEY])
 def test_head_meta_names_the_current_beta(rendered: dict[str, str], key: str) -> None:
-    """meta description に β1.01 が残っていた（2026-10-27 発見）。<head> の版表記は β1.04 だけ。"""
+    """meta description に β1.01 が残っていた（2026-10-27 発見）。<head> の版表記は現行版（β1.05）だけ。"""
     head = re.sub(r"<!--.*?-->|/\*.*?\*/", "", rendered[key].split("</head>", 1)[0], flags=re.S)
-    assert not re.search(r"(β|[Bb]eta )1\.0[0-3]\b", head)
+    assert not re.search(r"(β|[Bb]eta )1\.0[0-4]\b", head)   # β1.05 で β1.04 も旧版（Human 決定 108）
 
 
 def test_beta_1_04_known_issues_and_changelog_ja_en(rendered: dict[str, str]) -> None:
