@@ -419,20 +419,40 @@ def test_beta_1_04_known_issues_and_changelog_ja_en(rendered: dict[str, str]) ->
     500mm の構図枠の表示）と、β1.03 からの継続確認事項（3 件、解消の個別の証拠が揃うまで残す）を分けて載せる。
     changelog JA/EN に β1.04 の entry（β1.03 より上、期限 12/31）。"""
     ja = rendered[JA_KEY]; en = rendered[EN_KEY]
-    assert "β1.04 の既知の問題" in ja and "旧版（β1.03）からの継続確認事項" in ja
-    assert ja.index("β1.04 の既知の問題") < ja.index("旧版（β1.03）からの継続確認事項")
-    assert "2026年の日付を含むパールの計算はできません" in ja
+    # β1.05（Human 決定 110、2026-12-16）：見出しは β1.05 の既知の問題 → 旧版（β1.04）からの継続確認事項 → ご案内（不具合ではない）。
+    # β1.04 の 2 件は、パールの 2026 年の制約をご案内へ、500mm の構図枠を継続確認事項へ移した（決定 110 (3)(5)）。
+    assert "β1.05 の既知の問題" in ja and "旧版（β1.04）からの継続確認事項" in ja
+    assert "年間撮影計画データと操作についてのご案内" in ja
+    assert ja.index("β1.05 の既知の問題") < ja.index("旧版（β1.04）からの継続確認事項") < ja.index("年間撮影計画データと操作についてのご案内")
+    assert "β1.04 の既知の問題" not in ja and "旧版（β1.03）からの継続確認事項" not in ja
+    assert "取り込んだ計画が「無効」と表示されることがあります" in ja
+    assert "地図が元の位置に戻らないことがあります" in ja
+    assert "年間撮影計画データを使うパールの計算では、2026年の日付を含む計算はできません" in ja
+    assert "地図上の参考ラインの欄に表示します" in ja and "地図右上" not in ja
+    assert "この富士山の2026年データは、β1.04から継続して提供しているものです。撮影地点の品質については、一部未評価の項目があります。" in ja
+    assert "QR マップ（地図への掲載）は、β1.05 では利用できません" in ja
+    assert "保存した計画やデータが消えることはありません" not in ja   # 決定 110 (7)：確認した範囲だけ
     assert "500mm などの望遠に切り替えると、構図枠が正しく表示されないことがあります" in ja
+    assert ja.index("旧版（β1.04）からの継続確認事項") < ja.index("500mm などの望遠に切り替えると")
     assert "撮影方向・焦点距離・QR の内容には影響しません" in ja
     # β1.03 の 3 件のうち、日付入力（1）と未完成の日付（2）は β1.04 で修正済みとして削除（Human 2026-11-17、merge 64c7a0b3b）。
     # 候補点の吹き出しのボタン（3）は修正確認の証拠がないので継続確認事項として残す。
     assert "「この日の詳しいラインを表示」ボタンが出ない場合があります" in ja
     assert "日付を正しく入力し直すと再表示されます" not in ja
     assert "「星の軌跡」の日付入力について" not in ja
-    assert "Known issues in beta 1.04" in en and "Carried over from beta 1.03 (still being checked)" in en
-    assert en.index("Known issues in beta 1.04") < en.index("Carried over from beta 1.03")
-    assert "Pearl calculations that include a date in 2026 cannot be run" in en
+    assert "Known issues in beta 1.05" in en and "Carried over from beta 1.04 (still being checked)" in en
+    assert "About the annual planning data and how to use it" in en
+    assert en.index("Known issues in beta 1.05") < en.index("Carried over from beta 1.04") < en.index("About the annual planning data and how to use it")
+    assert "Known issues in beta 1.04" not in en and "Carried over from beta 1.03" not in en
+    assert "the imported plan may be shown as 「無効」 (invalid)" in en
+    assert "the map may not go back to where it was" in en
+    assert "Pearl calculations that use the annual planning data therefore cannot include a date in 2026" in en
+    assert "the reason is shown in the reference-line box on the map" in en and "top right of the map" not in en
+    assert "The Mount Fuji 2026 data is carried over from beta 1.04, and some items on the quality of its shooting locations have not been evaluated" in en
+    assert "The QR map (posting to the map) is not available in beta 1.05" in en
+    assert "Saved plans and data are not lost" not in en
     assert "switch to a telephoto lens such as 500mm, the frame may not be shown correctly" in en
+    assert en.index("Carried over from beta 1.04") < en.index("switch to a telephoto lens such as 500mm")
     assert "The shooting direction, focal length and QR contents are not affected" in en
     assert "the popup may not show the button for the detailed line of that day" in en
     assert "It reappears when you enter the date correctly" not in en
@@ -450,3 +470,12 @@ def test_beta_1_04_known_issues_and_changelog_ja_en(rendered: dict[str, str]) ->
     assert "360°（全方位）の構図表示" in entry_ja and "360mm ではなく" in entry_ja
     assert "360° (all-around) composition view" in entry_en and "not a 360mm focal length" in entry_en
     assert "QRマップ" not in entry_ja and "QR マップ" not in entry_ja and "QR map" not in entry_en
+    # β1.05 の entry（Human 決定 110 (1)(2)(4)）：日の出・日の入りの基準、QR マップは使えない、年間データは目安。
+    e105_ja = cja.split("Sidekick Planner β1.05 を公開しました", 1)[1].split("</ul>", 1)[0]
+    e105_en = cen.split("Sidekick Planner Beta 1.05 released", 1)[1].split("</ul>", 1)[0]
+    assert "標準的な大気差と太陽の視半径を考慮した時刻（太陽中心の高度−0.8333°）を採用しました" in e105_ja
+    assert "the centre of the sun at an altitude of −0.8333°" in e105_en
+    assert "QR マップ（地図への掲載）は、β1.05 では利用できません" in e105_ja
+    assert "The QR map (posting to the map) is not available in beta 1.05" in e105_en
+    assert "年間撮影計画データは、撮影地点や構図を検討するための目安です" in e105_ja
+    assert "The annual planning data is a guide for considering shooting locations and compositions" in e105_en
