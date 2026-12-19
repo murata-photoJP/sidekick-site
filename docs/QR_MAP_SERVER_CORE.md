@@ -25,7 +25,7 @@ Planner ─┬─ SharePlan ─ QR ─ /share（Viewer）      … 変更なし�
 | `api/_qr_map/lifecycle.js` | active / activity / 物理削除の判定（純関数） |
 | `api/_qr_map/tiles.js` | data tile（z/x/y）の key |
 | `api/_qr_map/firestore.js` | QR Map 専用 Firebase への接続と誤接続 guard |
-| `api/_qr_map/store.js` | publish / unpublish / openDetail / getTile / removeByOperator / deleteEligible |
+| `api/_qr_map/store.js` | publish / unpublish / openDetail / getTile / removeByOperator / previewRemoveByOperator / deleteEligible |
 | `tools/qr_map/extract_viewer_decoder.mjs` | share.html → generated module（`--check` で一致確認） |
 | `firebase/qr-map/` | emulator 設定・deny-all rules・composite index 定義（配信しない） |
 | `tests/qr_map/unit/` | 純関数・HTTP 境界・105 vectors（emulator 不要） |
@@ -90,7 +90,7 @@ body 8 KB、応答は `no-store`（tile 以外）・`X-Robots-Tag: noindex`。IP
 - open（active のときだけ）で `T = add6(now)`。`T > expires_at` のときだけ `expires_at = T + 24 時間`, `delete_after = expires_at + 30 日`,
   `last_activity_at = now` を書く。時刻は transaction の中で取る
 - unpublish: 期限切れには書かず `{ state: "expired", changed: false }` を返す。それ以外は `delete_after = now + 30 日`
-- removeByOperator: 期限切れでは `delete_after = min(今の値, now + 30 日)`（`state_changed_at` は書かない）。それ以外は `now + 30 日`
+- removeByOperator（12-b）: 停止済みは書かない。期限切れ・取り下げ済みは `delete_after = min(今の値, now + 30 日)`（`state_changed_at` は書かない）。それ以外は `now + 30 日`。dry-run は previewRemoveByOperator、運営 CLI は `docs/QR_MAP_PRODUCTION_SAFETY_G51.md` §8
 - 物理削除: published は `expires_at` から 30 日後（案 C・正式採用（Human 2026-12-12 10:26 PI-4））、unpublished / removed は 30 日後。`deleteEligible()` が
   `delete_after <= now` を上限付きで消す。**cron への配線は後続 Gate。**
 - publish の `consent_version` は `qr-map-consent/2` だけを受ける（HD-PLANNERQRMAPSCOPE-001）

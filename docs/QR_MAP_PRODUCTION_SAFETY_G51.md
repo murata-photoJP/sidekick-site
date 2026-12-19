@@ -62,3 +62,39 @@ Function 数: 既存 7 ＋ `qr-map` ＋ `qr-map-cleanup` = 9（Hobby の上限 1
 ## 7. やっていないこと
 
 Production Firebase project の作成・credential・接続・書き込み・deploy・Vercel の設定 / plan / WAF / Cron の登録・DNS・billing・Privacy / Terms の反映。Planner の code は変更していない（G-4 凍結）。
+
+## 8. 運営の掲載停止 CLI（J-14、Human 決定 183、β1.06）
+
+- 状態: **本番で実行したことはない**。試験は Firestore Emulator だけ。本番で使うには別の Human GO が要る。`tools/qr_map/` は `.vercelignore` で配信から外れていて、`api/` からは読まない。
+- 元は f1e1849（β1.04 Q4c）の CLI。書く値は f1e1849 の規則ではなく、今の正本の **12-b**（`lifecycle.operatorRemovalPatch`、`store.removeByOperator` と dry-run が同じ関数を使う）。
+- 起動：Windows では `tools/qr_map/launcher/` の 2 つの `.cmd` をダブルクリック（番号と ID を入れるだけ。引数を覚えなくてよい）。
+  - `qrmap_operator_TEST_emulator.cmd`：試験環境（この PC の Firestore Emulator。青い画面）。本番には接続しない。練習用の掲載を作る・一覧を見る操作がある。
+  - `qrmap_operator_PRODUCTION.cmd`：本番（`sidekick-map-prod`。赤い画面）。`PRODUCTION` と打たないと始まらない。service account の JSON の場所と、操作ごとに project id の入力を求める。一覧・検索は出さない（ID を指定して 1 件ずつ）。
+- 直接の呼び方（launcher の中身）:
+
+```
+node tools/qr_map/operator_remove.mjs --project <id> --plan <plan_id> [--apply] [--service-account <path>] [--emulator] [--log-dir <dir>]
+node tools/qr_map/operator_menu.mjs --env test|production [--log-dir <dir>]
+```
+
+- 誤操作の防止（決定 183 の 2）:
+  1. 一度に止められるのは 1 件だけ（`--plan` は 1 つ。2 つ以上は拒否）。
+  2. 実行前に 7 項目を表示：ID・撮影日時・被写体・撮影地点・現在の掲載状態・停止後の状態・削除予定日（＋掲載期限・確認した時刻、接続先が本番か試験環境か）。
+  3. `--apply` でも、表示の後に **ID の末尾 8 文字** を入力したときだけ書く（空・違う入力は書かずに中止、終了コード 2）。
+  4. dry-run で読んだ document の更新時刻を渡し、実行の時点で変わっていれば書かずに中止（`STATE_CHANGED`、終了コード 3）。もう一度確認からやり直す。
+  5. 「停止は元に戻せません」を表示する。
+  6. 操作記録：`--log-dir`（無ければ環境変数 `QR_MAP_OPERATOR_LOG_DIR`、それも無ければ `<home>\SidekickQrMapOperatorLog`）の `qr_map_operator_log.jsonl` に 1 行ずつ追記（dry-run・中止・拒否・失敗も記録。座標・fragment・token は書かない）。
+- dry-run（既定）は Firestore へ一切書かない（読むだけ）。操作記録の file だけを手元に書く。
+- 表示は stderr（日本語）、結果は stdout の JSON（状態と時刻だけ。fragment・token・座標は出さない）。
+- 本番へ接続する条件は `tools/qr_map/operator_connection.mjs`（f1e1849 のまま）：`--project sidekick-map-prod`、service account の `project_id` の一致、stdin の project id の入力の一致、emulator・demo・`NODE_ENV=test`・`VERCEL_ENV` の設定が無いこと。`sidekick-6cfee` は常に拒否。
+- 書く値（12-b）:
+
+| 実行前の state | 書くもの | 削除予定日（cleanup が消せる時刻） |
+|---|---|---|
+| published（active） | state = removed、state_changed_at = now、delete_after = now + 30 日 | 停止から 30 日 |
+| published（期限切れ） | state = removed、delete_after = min(今の値, now + 30 日)。state_changed_at は書かない | 延びない |
+| unpublished（取り下げ済み） | 同上 | 取り下げから 30 日のまま |
+| removed（停止済み） | 何も書かない | 変わらない |
+| 不明（形が壊れている） | CLI は書かずに拒否（`MALFORMED_PLAN`） | — |
+
+- 試験：`tests/qr_map/unit/test_operator_connection.mjs`（f1e1849 のまま）、`tests/qr_map/emulator/test_operator_remove_j14.mjs`（J14-1〜8）。f1e1849 の元の emulator 試験は `tests/qr_map/reference_f1e1849/` に変えずに残している（通常の試験の対象外。12-b と決定 183 の承認の入力で食い違う）。

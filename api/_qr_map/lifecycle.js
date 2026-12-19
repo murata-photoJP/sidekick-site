@@ -70,6 +70,20 @@ function isDeletionEligible(doc, nowMs) {
   return Number.isFinite(at) && nowMs >= at;
 }
 
+// 運営の掲載停止で書く値（12-b、案 C・正式採用（Human 2026-12-12 10:26 PI-4））。store.removeByOperator と
+// その dry-run（store.previewRemoveByOperator、J-14 決定 183）が同じ判定を使う（二重実装にしない）。
+//   - removed（停止済み）            : 何も書かない（changed: false）
+//   - 期限切れ・unpublished（取り下げ済み）: state = removed、delete_after = min(今の値, now + 30 日)、state_changed_at は書かない
+//   - それ以外（active）              : state = removed、delete_after = now + 30 日、state_changed_at = now
+// 戻り値の stateChangedAtMs が null なら state_changed_at は書かない。
+function operatorRemovalPatch(doc, nowMs) {
+  if (doc.state === "removed") return { changed: false, deleteAfterMs: toMs(doc.delete_after), stateChangedAtMs: null };
+  if (isExpired(doc, nowMs) || doc.state === "unpublished") {
+    return { changed: true, deleteAfterMs: Math.min(toMs(doc.delete_after), deleteAfterFrom(nowMs)), stateChangedAtMs: null };
+  }
+  return { changed: true, deleteAfterMs: deleteAfterFrom(nowMs), stateChangedAtMs: nowMs };
+}
+
 // G-5.1（HD-PLANNERQRMAP-044）: 物理削除してよいかの判定（cleanup は query の delete_after だけを信用しない）。
 //   "delete"    : 削除してよい
 //   "keep"      : まだ削除しない（active・期限切れ / 取り消しの猶予 30 日の途中・delete_after と state の不一致など）
@@ -98,5 +112,5 @@ function auxCleanupVerdict(doc, nowMs) {
 module.exports = {
   STATES, toMs, add6, expiresAtFrom, deleteAfterFrom,
   isActive, isExpired, extendedExpiresAt, deletionEligibleAtMs, isDeletionEligible,
-  planCleanupVerdict, auxCleanupVerdict
+  operatorRemovalPatch, planCleanupVerdict, auxCleanupVerdict
 };

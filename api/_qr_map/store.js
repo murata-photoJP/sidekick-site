@@ -370,24 +370,86 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
   //   12-b（案 C・正式採用（Human 2026-12-12 10:26 PI-4））: 停止のくり返しや取り下げ後の停止で、削除を遅らせない
   //   - removed をもう一度停止: 何も書かない（changed: false）
   //   - unpublished（利用者が取り下げ済み）の停止: state = removed。delete_after = min(今の値, now + 30 日)、state_changed_at は書かない
-  async function removeByOperator({ planId, nowMs }) {
+  //   書く値の判定は lifecycle.operatorRemovalPatch（dry-run の previewRemoveByOperator と同じ）。
+  //   J-14（決定 183）: expectVersion（dry-run で読んだ document の更新時刻）を渡すと、transaction の中で読んだ document が
+  //   それと違えば書かずに STATE_CHANGED（409）。渡さなければ今までと同じ。
+  async function removeByOperator({ planId, nowMs, expectVersion }) {
     const ref = plans.doc(planId);
     return db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw NOT_FOUND();
+      if (expectVersion !== undefined && versionOf(snap) !== expectVersion) throw new QrMapError("STATE_CHANGED", 409);
       const doc = snap.data();
       if (doc.state === "removed") return { plan_id: planId, state: "removed", changed: false };
       const now = currentMs(nowMs);
-      const deleteAfterMs = lifecycle.deleteAfterFrom(now);
-      if (lifecycle.isExpired(doc, now) || doc.state === "unpublished") {
-        // 期限切れ・取り下げ済みでは保存を延ばさない。state_changed_at を今にすると、cleanup が導く時刻（+30 日）で
-        // delete_after の min が効かなくなるので書かない（公開時・取り下げ時の値のまま）
-        tx.update(ref, { state: "removed", delete_after: ts(Math.min(lifecycle.toMs(doc.delete_after), deleteAfterMs)) });
-      } else {
-        tx.update(ref, { state: "removed", state_changed_at: ts(now), delete_after: ts(deleteAfterMs) });
-      }
+      const patch = lifecycle.operatorRemovalPatch(doc, now);
+      // 期限切れ・取り下げ済みでは保存を延ばさない。state_changed_at を今にすると、cleanup が導く時刻（+30 日）で
+      // delete_after の min が効かなくなるので書かない（公開時・取り下げ時の値のまま）
+      const update = { state: "removed" };
+      if (patch.stateChangedAtMs !== null) update.state_changed_at = ts(patch.stateChangedAtMs);
+      update.delete_after = ts(patch.deleteAfterMs);
+      tx.update(ref, update);
       return { plan_id: planId, state: "removed", changed: true };
     });
+  }
+
+  // document の更新時刻（dry-run と実行の間に変わっていないかの確認用）。Firestore の updateTime が無ければ ""
+  function versionOf(snap) {
+    const t = snap && snap.updateTime;
+    return t && typeof t.seconds === "number" ? t.seconds + "." + String(t.nanoseconds).padStart(9, "0") : "";
+  }
+
+  // removeByOperator の dry-run（J-14 決定 183。読むだけで、Firestore へ一切書かない）。
+  // 運営者が実行前に確かめる 7 項目（ID・撮影日時・被写体・撮影地点・現在の掲載状態・停止後の状態・削除予定日）と、
+  // 実行で書く値を返す。fragment・manage_token・idempotency は返さない。
+  async function previewRemoveByOperator({ planId, nowMs }) {
+    if (typeof planId !== "string" || !PLAN_ID_RE.test(planId)) throw NOT_FOUND();
+    const snap = await plans.doc(planId).get();
+    if (!snap.exists) throw NOT_FOUND();
+    const doc = snap.data();
+    const now = currentMs(nowMs);
+    const ms = (v) => { const n = lifecycle.toMs(v); return Number.isFinite(n) ? n : null; };
+    const wellFormed = lifecycle.STATES.includes(doc.state);
+    const patch = wellFormed ? lifecycle.operatorRemovalPatch(doc, now) : null;
+    const after = patch && patch.changed
+      ? { ...doc, state: "removed", delete_after: patch.deleteAfterMs,
+          state_changed_at: patch.stateChangedAtMs !== null ? patch.stateChangedAtMs : doc.state_changed_at }
+      : doc;
+    // cleanup は state から導く時刻と delete_after の両方を待つ（planCleanupVerdict）
+    const derived = lifecycle.deletionEligibleAtMs(after);
+    const deletable = Math.max(derived, lifecycle.toMs(after.delete_after));
+    const display = doc.display && typeof doc.display === "object" ? doc.display : {};
+    return {
+      plan_id: planId,
+      version: versionOf(snap),
+      checked_at: now,
+      well_formed: wellFormed && Number.isFinite(deletable),
+      changed: patch ? patch.changed : false,
+      before: {
+        state: doc.state,
+        active: lifecycle.isActive(doc, now),
+        expired: lifecycle.isExpired(doc, now),
+        published_at: ms(doc.published_at),
+        state_changed_at: ms(doc.state_changed_at),
+        expires_at: ms(doc.expires_at),
+        delete_after: ms(doc.delete_after)
+      },
+      after: {
+        state: wellFormed ? "removed" : doc.state,
+        state_changed_at: ms(after.state_changed_at),
+        delete_after: ms(after.delete_after),
+        deletable_at: Number.isFinite(deletable) ? deletable : null
+      },
+      display: {
+        t_d: display.t_d === undefined ? null : display.t_d,
+        genre_label: display.genre_label === undefined ? null : display.genre_label,
+        target_label: display.target_label === undefined ? null : display.target_label,
+        sky_object_label: display.sky_object_label === undefined ? null : display.sky_object_label,
+        lat: typeof display.lat === "number" ? display.lat : null,
+        lon: typeof display.lon === "number" ? display.lon : null,
+        location_precision: doc.location_precision === undefined ? null : doc.location_precision
+      }
+    };
   }
 
   // 物理削除（HD-G1-005 → G-5.1 HD-PLANNERQRMAP-044）。Vercel Cron（api/qr-map-cleanup.js）から 1 日 1 回。
@@ -471,7 +533,7 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
     return (await cleanupEligible(options)).deleted;
   }
 
-  return { publish, unpublish, openDetail, getTile, removeByOperator, cleanupEligible, deleteEligible,
+  return { publish, unpublish, openDetail, getTile, removeByOperator, previewRemoveByOperator, cleanupEligible, deleteEligible,
            register, registerRelease, issuerUnpublish };
 }
 
