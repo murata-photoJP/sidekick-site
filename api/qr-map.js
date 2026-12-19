@@ -15,6 +15,9 @@
 //   整数 2・3 で、同じ内容の掲載中の plan があれば 200 { result: "already_listed", listed_plan_id }。版 3 で発行者の証明が
 //   無ければ 403 ISSUER_PROOF_REQUIRED（X-3 の強制が ON のとき）
 //
+//   決定 184（③-a、β1.06）: QR_MAP_VIEW_ENABLED が "true" 以外（未設定・不正値を含む）の間は、tile・open・publish を
+//   503 { error: "MAP_STOPPED" }（no-store、Firestore に接続しない）。unpublish・X-3 の op・運営停止（CLI）・cleanup は止めない。
+//
 // 詳細は POST にする: link の先読みや crawler の GET で掲載期限が延びないように。
 // 保存も log もしないもの: IP / IP hash / User-Agent / raw token / fragment の中身。
 "use strict";
@@ -71,6 +74,7 @@ async function handler(req, res) {
 
     if (op === "tile") {
       if (req.method !== "GET") { res.setHeader("Allow", "GET"); return send(res, 405, { error: "METHOD_NOT_ALLOWED" }); }
+      if (!readEnv(env).viewEnabled) return send(res, 503, { error: "MAP_STOPPED" });
       const store = storeFactory(env);
       const q = req.query;
       const tile = await store.getTile({ z: q.z, x: q.x, y: q.y });
@@ -79,6 +83,8 @@ async function handler(req, res) {
 
     if (op === "publish" || op === "unpublish" || op === "open") {
       if (req.method !== "POST") { res.setHeader("Allow", "POST"); return send(res, 405, { error: "METHOD_NOT_ALLOWED" }); }
+      // 決定 184：全体停止中は閲覧（open）と新規掲載（publish）を止める。取り消し（unpublish）は止めない
+      if (op !== "unpublish" && !readEnv(env).viewEnabled) return send(res, 503, { error: "MAP_STOPPED" });
       if (!isJsonRequest(req)) return send(res, 415, { error: "UNSUPPORTED_MEDIA_TYPE" });
       const parsed = readJsonBody(req);
       if (parsed.error) return send(res, parsed.error === "BODY_TOO_LARGE" ? 413 : 400, { error: parsed.error });

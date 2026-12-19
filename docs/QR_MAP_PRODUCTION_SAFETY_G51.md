@@ -31,6 +31,7 @@ production を返すのは、次が **すべて** 揃ったときだけ。1 つ�
 | switch（文字列の完全一致だけ ON） | 止まるもの | 止まらないもの |
 |---|---|---|
 | `QR_MAP_PUBLISH_ENABLED` ≠ `"true"` | 新しい公開（publish、503 `PUBLISH_DISABLED`） | Map の tile・詳細（open）と activity 更新・**取り消し（unpublish）**・既存 QR・既存 Viewer |
+| `QR_MAP_VIEW_ENABLED` ≠ `"true"`（β1.06 決定 184。未設定も停止） | 地図の tile・詳細（open）・新しい公開（publish）。いずれも 503 `MAP_STOPPED`（no-store、Firestore に接続しない）。地図の page は全体停止の案内を出す | 取り消し（unpublish）・運営の掲載停止（CLI）・cleanup・既存 QR・既存 Viewer・Planner の撮影計画と QR 共有 |
 | `QR_MAP_DAILY_PUBLISH_LIMIT`（既定 200） | その日の上限を超えた公開（503 `PUBLISH_LIMIT_REACHED`） | 同上 |
 | `QR_MAP_CLEANUP_ENABLED` ≠ `"true"` | 物理削除（503 `CLEANUP_DISABLED`、何も読まない） | それ以外すべて |
 | `QR_MAP_PRODUCTION_FIRESTORE` ≠ `"enabled"` | QR Map の API 全体（503） | 既存 QR・既存 Viewer（Firestore を見ない） |
@@ -46,6 +47,7 @@ production を返すのは、次が **すべて** 揃ったときだけ。1 つ�
 - 読んだ後に更新された document は消さない（`lastUpdateTime` 前提条件。例: 詳細を開いて期限が延びた）。
 - idempotent: 再実行で消えるのは削除可能なものだけ。応答は件数だけ（plan_id・座標・fragment を返さない）。
 - 補助 document（`qr_map_idempotency`・`qr_map_counters`）は delete_after 以降に削除。
+- 旧仕様の文書（β1.05 より前：`qr-map-consent/1`・掲載 180 日）も同じ判定で扱う。migration はしない。本番に残る取り消し済みの 2 件に相当する文書は、cleanup を ON にした最初の Cron で消え（取り消し＋30 日をすでに過ぎている）、対象外は消えないことを、隔離の emulator で確かめた（決定 186 T-9、`tests/qr_map/emulator/test_legacy_cleanup_186_emulator.mjs`）。本番データは読んでいない。
 - Map の可視性は従来どおり query 時の即時判定（`state == published AND expires_at > now`）。activity は詳細を明示的に開いたときだけ。期限は暦の 6 か月で、更新は R11（`docs/QR_MAP_SERVER_CORE.md` §7）。
 
 ## 5. Cron
@@ -98,3 +100,18 @@ node tools/qr_map/operator_menu.mjs --env test|production [--log-dir <dir>]
 | 不明（形が壊れている） | CLI は書かずに拒否（`MALFORMED_PLAN`） | — |
 
 - 試験：`tests/qr_map/unit/test_operator_connection.mjs`（f1e1849 のまま）、`tests/qr_map/emulator/test_operator_remove_j14.mjs`（J14-1〜8）。f1e1849 の元の emulator 試験は `tests/qr_map/reference_f1e1849/` に変えずに残している（通常の試験の対象外。12-b と決定 183 の承認の入力で食い違う）。
+
+## 9. 地図全体の停止と復旧（決定 184）・上限到達の案内（決定 185 の地図側）（β1.06）
+
+- 閲覧スイッチ `QR_MAP_VIEW_ENABLED`：文字列 `"true"` のときだけ地図を出す。未設定・それ以外は停止（fail-closed）。止まるのは `op=tile`・`op=open`・`op=publish`（いずれも 503 `{ "error": "MAP_STOPPED" }`、method の確認の直後、Firestore に接続する前）。
+  止めないもの：`op=unpublish`（利用者の取り消し）、X-3 の op、運営の掲載停止 CLI（§8）、cleanup（§4）。停止中の閲覧は掲載期限を延ばさない（open が届かないため）。
+- 全体停止の手順：Human が `QR_MAP_VIEW_ENABLED=false` と `QR_MAP_PUBLISH_ENABLED=false` の**両方**を設定する。publish は VIEW だけでも止まるが、PUBLISH も false にしておくことで、閲覧の再開（VIEW を true）が新規掲載の再開にならない。
+- 復旧の手順：閲覧の再開は `QR_MAP_VIEW_ENABLED=true`。新規掲載の再開は、別の判断で `QR_MAP_PUBLISH_ENABLED=true`。
+- CDN のキャッシュ：200 の tile は `s-maxage=60` なので、停止が全員に効くまで最大 60 秒かかる（その間に表示されるのは停止前の公開情報）。503 は `no-store` なので、復旧はすぐ効く。
+- 地図の page（`assets/planner-map/planner-map.js`）：tile か open で 503 `MAP_STOPPED` を受けると、marker と詳細を消し、`map-core.js` の `MAP_STOPPED_NOTICE` を出す。以後その page では要求しない（再読み込みで再確認）。
+- Planner 側（W-QP）は publish の 503 `MAP_STOPPED` を「地図全体の停止」として扱う必要がある（`PUBLISH_DISABLED` と別の応答）。
+- 上限到達の案内（決定 185）：公開を受け付けている日（`publishing: "open"`）で `QR_MAP_DAILY_PUBLISH_LIMIT` が 1 以上のとき、tile は当日（UTC の区切り＝日本時間 9:00）の counter を読み、件数が上限以上なら `publish_limit_reached: true` を足す。地図の page はこれで `PUBLISH_LIMIT_NOTICE` を出す。新しい request・定期の通信は増やさない（tile の応答に載せるだけ。tile と同じく最大 60 秒のキャッシュ）。counter が読めなくても tile は返す。
+  上限 0（補助の停止）の間は「上限に達した」とは案内しない（地図には何も出ない）。
+- 案内の文言（`MAP_STOPPED_NOTICE`・`PUBLISH_LIMIT_NOTICE`）は Human の確認待ち。
+- dev server（`tools/qr_map/dev_server.mjs`、emulator 専用）は、未設定なら `QR_MAP_VIEW_ENABLED=true` にする。本番・Preview の環境変数は Human が設定する（このリポジトリの変更では設定しない）。
+- tests：`tests/qr_map/unit/test_view_switch_184.mjs`、`tests/qr_map/emulator/test_view_switch_184_emulator.mjs`、`tests/qr_map/unit/test_limit_notice_185.mjs`、`tests/qr_map/emulator/test_limit_notice_185_emulator.mjs`、`tests/qr_map/browser_184/test_planner_map_stopped_184.py`。

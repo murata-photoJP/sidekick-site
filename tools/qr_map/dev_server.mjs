@@ -28,6 +28,8 @@ export function assertEmulatorOnly(env = process.env) {
   delete env.FIREBASE_SERVICE_ACCOUNT;
   delete env.GOOGLE_APPLICATION_CREDENTIALS;
   if (env.QR_MAP_PUBLISH_ENABLED === undefined) env.QR_MAP_PUBLISH_ENABLED = "true";
+  // 決定 184: 閲覧の停止スイッチは未設定だと停止側。local 確認（emulator 専用）では、明示が無ければ閲覧できる状態で始める
+  if (env.QR_MAP_VIEW_ENABLED === undefined) env.QR_MAP_VIEW_ENABLED = "true";
 }
 
 const TYPES = {

@@ -67,6 +67,10 @@ function readEnv(env = process.env) {
   return {
     // circuit breaker: 文字列 "true" のときだけ publish を受ける（未設定 = 停止。fail-closed）
     publishEnabled: env.QR_MAP_PUBLISH_ENABLED === "true",
+    // 決定 184（③-a、β1.06）: QR マップ全体の閲覧の停止スイッチ。文字列 "true" のときだけ閲覧できる（未設定・空・想定外の値は
+    // 停止。fail-closed）。停止中は tile・open・publish を 503 MAP_STOPPED（Firestore に接続しない）。unpublish・運営停止・
+    // cleanup は止めない。publish は QR_MAP_PUBLISH_ENABLED も "true" のときだけ（閲覧の再開だけでは新規掲載は再開しない）
+    viewEnabled: env.QR_MAP_VIEW_ENABLED === "true",
     dailyPublishLimit: Number.isInteger(limit) && limit >= 0 ? limit : CONSTANTS.DEFAULT_DAILY_PUBLISH_LIMIT,
     projectId: env.QR_MAP_FIREBASE_PROJECT_ID || "",
     serviceAccountJson: env.QR_MAP_FIREBASE_SERVICE_ACCOUNT || "",

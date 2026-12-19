@@ -206,6 +206,23 @@
     return open === results.length ? "open" : "unknown";
   }
 
+  // 決定 184（③-a、β1.06）: QR マップ全体の停止中の案内。API が 503 { error: "MAP_STOPPED" } を返したときだけ出す。
+  // 通信の失敗（「読み込めませんでした」）・新しい公開の受付停止（PUBLISHING_CLOSED_NOTICE）とは別の文にする。
+  // 停止を知った後は、この page では tile・open を取りに行かない（再読み込みで確かめ直す。定期の確認はしない）
+  var MAP_STOPPED_NOTICE = "プランナーQRマップは、いま一時的に停止しています。撮影計画の作成、QRコードでの共有、共有ページでの撮影計画の表示は、これまでどおり使えます。";
+  function isMapStopped(status, body) {
+    return status === 503 && !!body && body.error === "MAP_STOPPED";
+  }
+
+  // 決定 185（β1.06）: その日の掲載受付が上限に達したときの帯の文。tile の応答の publish_limit_reached（公開を受け付けている
+  // 日だけ server が足す）で出す。新規停止（PUBLISHING_CLOSED_NOTICE）・全体停止（MAP_STOPPED_NOTICE）・通信の失敗とは別の文
+  var PUBLISH_LIMIT_NOTICE = "本日の掲載受付は上限に達しました。日本時間の午前9時以降に再度お試しください。地図の閲覧、撮影計画の作成、QRコードでの共有は、これまでどおり使えます。";
+  function publishLimitReached(results) {
+    if (!Array.isArray(results)) return false;
+    for (var i = 0; i < results.length; i++) if (results[i] && results[i].publish_limit_reached === true) return true;
+    return false;
+  }
+
   // "YYYY-MM-DDTHH:MM:SSZ" → 日本時間の表示
   function formatJst(utc) {
     var d = new Date(utc);
@@ -275,6 +292,10 @@
     publishingState: publishingState,
     PUBLISHING_CLOSED_NOTICE: PUBLISHING_CLOSED_NOTICE,
     PUBLISHING_CLOSED_EMPTY: PUBLISHING_CLOSED_EMPTY,
+    MAP_STOPPED_NOTICE: MAP_STOPPED_NOTICE,
+    isMapStopped: isMapStopped,
+    PUBLISH_LIMIT_NOTICE: PUBLISH_LIMIT_NOTICE,
+    publishLimitReached: publishLimitReached,
     formatJst: formatJst
   };
 }));

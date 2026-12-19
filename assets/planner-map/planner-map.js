@@ -30,11 +30,17 @@
   // β1.05（P4 K-1）: 公開を受け付けていないときの帯。tile の応答の publishing だけで決める（新しい request は増やさない）
   var closedEl = document.getElementById("pm-closed");
   var publishing = "unknown";
-  function showPublishing(state) {
+  // 決定 185（β1.06）: 受け付けている日に上限に達していれば、同じ帯に上限到達の文を出す（同じ tile の応答だけで決める）
+  function showPublishing(state, limitReached) {
     publishing = state;
     if (!closedEl) return;
     if (state === "closed") {
       closedEl.textContent = core.PUBLISHING_CLOSED_NOTICE;
+      closedEl.dataset.kind = "closed";
+      closedEl.hidden = false;
+    } else if (state === "open" && limitReached) {
+      closedEl.textContent = core.PUBLISH_LIMIT_NOTICE;
+      closedEl.dataset.kind = "limit";
       closedEl.hidden = false;
     } else if (state === "open") {
       closedEl.hidden = true;              // unknown（取得の失敗・古い server）のときは前の表示を変えない
@@ -207,14 +213,37 @@
       var url = API + "?op=tile&z=" + tile.z + "&x=" + tile.x + "&y=" + tile.y;
       return fetch(url, { method: "GET", credentials: "same-origin", referrerPolicy: "no-referrer" })
         .then(function (res) {
+          if (res.status === 503) return stoppedOrFail(res, "tile");
           if (!res.ok) throw new Error("tile " + res.status);
           return res.json();
         });
     }
   });
 
+  // 決定 184: 503 の body が MAP_STOPPED なら「全体停止」として扱う（通信の失敗とは別の案内）。それ以外の 503 は失敗
+  function stoppedOrFail(res, what) {
+    return res.json().then(function (body) {
+      if (core.isMapStopped(res.status, body)) { var e = new Error(what + " stopped"); e.mapStopped = true; throw e; }
+      throw new Error(what + " " + res.status);
+    }, function () { throw new Error(what + " " + res.status); });
+  }
+
+  // 全体停止を知ったら、この page では tile・open を取りに行かない（定期の確認はしない。再読み込みで確かめ直す）
+  var mapStopped = false;
+  function showStopped() {
+    mapStopped = true;
+    lastResult = null;
+    markerLayer.clearLayers();
+    hidePanel();
+    if (closedEl) closedEl.hidden = true;
+    updateCue();
+    updateFilterUi();
+    setStatus("stopped", core.MAP_STOPPED_NOTICE);
+  }
+
   var requestSeq = 0;
   function refresh() {
+    if (mapStopped) { showStopped(); return; }
     var seq = ++requestSeq;
     var size = map.getSize();
     if (!(size.x > 0 && size.y > 0)) return; // 地図がまだ描画されていない（大きさ 0）。判定しない
@@ -240,11 +269,12 @@
       var truncatedCount = 0;
       results.forEach(function (r) { if (r.truncated) truncatedCount += r.count - r.plans.length; });
       lastResult = { plans: core.uniquePlans(results.map(function (r) { return r.plans; })), truncatedCount: truncatedCount, bounds: b };
-      showPublishing(core.publishingState(results));
+      showPublishing(core.publishingState(results), core.publishLimitReached(results));
       applyFilter();
       resolvePendingPlan();
-    }, function () {
+    }, function (error) {
       if (seq !== requestSeq) return;
+      if (error && error.mapStopped) { showStopped(); return; }
       lastResult = null;
       markerLayer.clearLayers();
       updateCue();
@@ -627,6 +657,7 @@
       body: JSON.stringify({ plan_id: planId })
     }).then(function (res) {
       if (res.status === 404) return { unavailable: true };
+      if (res.status === 503) return stoppedOrFail(res, "open");
       if (!res.ok) throw new Error("open " + res.status);
       return res.json();
     }).then(function (d) {
@@ -662,7 +693,8 @@
       }
       panelBody.appendChild(c.card);
       panelEl.scrollTop = 0;
-    }).catch(function () {
+    }).catch(function (error) {
+      if (error && error.mapStopped) { showStopped(); return; }
       panelBody.textContent = "";
       panelBody.appendChild(el("h2", "pm-panel-title", "計画を開けませんでした"));
       panelBody.appendChild(el("p", "pm-line", "時間をおいてもう一度お試しください。"));

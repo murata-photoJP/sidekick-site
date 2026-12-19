@@ -356,6 +356,17 @@ function createStore({ db, Timestamp, clock = Date.now }, env = process.env) {
       publishing: readEnv(env).publishEnabled ? "open" : "closed",
       plans: docs.slice(0, CONSTANTS.TILE_RESULT_LIMIT).map((doc) => publicView(doc, false))
     };
+    // 決定 185（β1.06）: 公開を受け付けている日に、その日（UTC の区切り＝日本時間 9:00）の件数が上限に達していれば
+    // publish_limit_reached: true を足す（地図の案内だけに使う。新しい request・定期の通信は増やさない）。上限 0
+    // （QR_MAP_DAILY_PUBLISH_LIMIT=0 の補助の停止）は「上限に達した」とは案内しない。読めなくても tile は返す
+    const cfg = readEnv(env);
+    if (result.publishing === "open" && cfg.dailyPublishLimit > 0) {
+      try {
+        const counterSnap = await counters.doc(dayKey(nowMs)).get();
+        const count = counterSnap.exists ? counterSnap.data().count || 0 : 0;
+        if (count >= cfg.dailyPublishLimit) result.publish_limit_reached = true;
+      } catch (_) { /* 案内のためだけの値 */ }
+    }
     if (truncated) {
       // 件数だけは集計 query で返す（document は読まない）。cluster 表示用
       const agg = await base.count().get();

@@ -20,7 +20,10 @@ console.log("seeded:", JSON.stringify(manifest.summary), "→", baseUrl);
 
 const python = process.env.PLANNER_MAP_PYTHON || (process.platform === "win32" ? "py" : "python3");
 const args = process.platform === "win32" && !process.env.PLANNER_MAP_PYTHON ? ["-3.10"] : [];
-const child = spawn(python, [...args, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/qr_map/browser"], {
+// 引数で試験の folder を選べる（既定は今までどおり tests/qr_map/browser。決定 184 の停止の画面は tests/qr_map/browser_184）
+const target = process.argv[2] || "tests/qr_map/browser";
+if (!/^tests\/qr_map\/browser(_[a-z0-9]+)?$/.test(target)) throw new Error("tests/qr_map/browser* だけを選べる: " + target);
+const child = spawn(python, [...args, "-m", "pytest", "-q", "-p", "no:cacheprovider", target], {
   cwd: ROOT,
   stdio: "inherit",
   env: { ...process.env, PLANNER_MAP_BASE_URL: baseUrl, PLANNER_MAP_SEED_MANIFEST: manifestPath, PLANNER_MAP_ARTIFACTS: work }

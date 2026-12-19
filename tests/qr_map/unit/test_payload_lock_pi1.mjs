@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
 
+// 決定 184 の閲覧スイッチ（未設定なら停止）を有効にする。停止の確認は test_view_switch_184 が独立して行う（Human 決定 191 PJ-06）
+process.env.QR_MAP_VIEW_ENABLED = "true";
 const require = createRequire(import.meta.url);
 const handler = require("../../../api/qr-map.js");
 const { readEnv, CONSTANTS } = require("../../../api/_qr_map/config.js");
