@@ -21,6 +21,8 @@ process.env.QR_MAP_REQUIRE_EMULATOR = "1";
 process.env.QR_MAP_FIREBASE_PROJECT_ID = PROJECT;
 process.env.QR_MAP_PUBLISH_ENABLED = "true";
 process.env.QR_MAP_DAILY_PUBLISH_LIMIT = "1000";
+// 決定 184 の閲覧スイッチ（未設定なら停止）を有効にする。停止の確認は test_view_switch_184(_emulator) が独立して行う（Human 決定 195 PJ-12）
+process.env.QR_MAP_VIEW_ENABLED = "true";
 
 const HOST = process.env.FIRESTORE_EMULATOR_HOST || "";
 test("前提: Firestore Emulator 上で、demo project に接続している（本番へ接続しない）", () => {
