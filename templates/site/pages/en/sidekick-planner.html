@@ -3,6 +3,7 @@
    four plan types. Notes below describe the beta 1.01 state (history).
    2026-10-27 beta 1.03 web candidate (official RC27 1.0.0-beta.4+20261027T000528Z.g58f03e7, ZIP Sidekick_Planner_1.0.0-beta.4_58f03e7.zip): version, Mount Fuji 2026 data, known issues. Not published, not pushed.
    2026-11-17 beta 1.04 web candidate (RC28 1.0.0-beta.5+20261116T201504Z.gf4a3997, ZIP Sidekick_Planner_1.0.0-beta.5_f4a3997.zip): version, expiry 31 December, known issues (2 for beta 1.04 and the items carried over from beta 1.03). Not published, not pushed.
+   2026-12-22 beta 1.06 web candidate (1.0.0-beta.7+20261221T172218Z.gf44bd84, ZIP Sidekick_Planner_1.0.0-beta.7_f44bd84.zip): version, expiry (31 March 2027, same as beta 1.05), known issues, QR map operator-only stage note.
    (Track planner-beta1-web-product-page, AI-10450).
 
    Mirrors templates/site/pages/sidekick-planner.html. The Japanese page is the
@@ -19,15 +20,15 @@
    The <style> block is a copy of the Japanese template's; only the JSON-LD text differs. #}
 {% extends "base.html" %}
 
-{% block title %}Sidekick Planner Beta 1.05 | Find where and when to shoot, from the image you want{% endblock %}
+{% block title %}Sidekick Planner Beta 1.06 | Find where and when to shoot, from the image you want{% endblock %}
 
-{% block meta_description %}Sidekick Planner is Windows software for photographers that finds where and when the sun lines up with a landmark — searching from either the place or the date. Diamond Fuji and 100 landmarks (mountains, towers, castles, temples). Composition preview, map, QR sharing, smartphone viewer. Beta 1.05 is a free public beta with a Japanese UI.{% endblock %}
+{% block meta_description %}Sidekick Planner is Windows software for photographers that finds where and when the sun lines up with a landmark — searching from either the place or the date. Diamond Fuji and 100 landmarks (mountains, towers, castles, temples). Composition preview, map, QR sharing, smartphone viewer. Beta 1.06 is a free public beta with a Japanese UI.{% endblock %}
 
 {% block canonical %}https://www.sidekick-lab.com/en/sidekick-planner{% endblock %}
 
-{% block og_title %}Sidekick Planner Beta 1.05 | Find where and when to shoot, from the image you want{% endblock %}
+{% block og_title %}Sidekick Planner Beta 1.06 | Find where and when to shoot, from the image you want{% endblock %}
 
-{% block og_description %}Windows software that finds where and when the sun lines up with a landmark, from either the place or the date. Composition preview, map, QR sharing, smartphone viewer. Beta 1.05 is a free public beta (Japanese UI).{% endblock %}
+{% block og_description %}Windows software that finds where and when the sun lines up with a landmark, from either the place or the date. Composition preview, map, QR sharing, smartphone viewer. Beta 1.06 is a free public beta (Japanese UI).{% endblock %}
 
 {% block extra_head %}
   <style>
@@ -333,7 +334,7 @@
     }
     .callout p{margin:0;color:var(--sub);font-size:15px;}
 
-    /* ── β1.05 について（本ページ固有） ── */
+    /* ── β1.06 について（本ページ固有） ── */
     .beta-table{
       width:100%;
       border-collapse:collapse;
@@ -463,10 +464,10 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Sidekick Planner",
-    "softwareVersion": "1.0.0-beta.6",
+    "softwareVersion": "1.0.0-beta.7",
     "operatingSystem": "Windows 10 (64-bit) or later",
     "applicationCategory": "MultimediaApplication",
-    "description": "Shot-planning software for photographers: find where and when the sun lines up with a landmark, from either the place or the date. Composition preview, map, QR sharing and a smartphone viewer. Beta 1.05 is a free public beta (Japanese UI).",
+    "description": "Shot-planning software for photographers: find where and when the sun lines up with a landmark, from either the place or the date. Composition preview, map, QR sharing and a smartphone viewer. Beta 1.06 is a free public beta (Japanese UI).",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -491,7 +492,7 @@
       <div class="wrap hero-grid">
         <div>
           <div class="eyebrow">
-            🗺️ Sidekick Planner Beta 1.05 ｜ Windows ｜ Free public beta ｜ Japanese UI
+            🗺️ Sidekick Planner Beta 1.06 ｜ Windows ｜ Free public beta ｜ Japanese UI
           </div>
 
           <h1>
@@ -512,7 +513,7 @@
               ▶ Try the beta (free)
             </a>
             <a class="btn btn-secondary" href="#beta">
-              About beta 1.05 →
+              About beta 1.06 →
             </a>
           </div>
 
@@ -588,9 +589,9 @@
       <div class="wrap">
         <div class="section-head">
           <span class="section-label">Use cases</span>
-          <h2>What beta 1.05 can plan</h2>
+          <h2>What beta 1.06 can plan</h2>
           <p>
-            Beta 1.05 offers four plan types (they match the plan types in the app). Diamond Fuji is the flagship example,
+            Beta 1.06 offers four plan types (they match the plan types in the app). Diamond Fuji is the flagship example,
             but the subject is not limited to Mount Fuji.
           </p>
           <ul class="feature-list">
@@ -828,7 +829,7 @@
       <div class="wrap">
         <div class="section-head">
           <span class="section-label">About the beta</span>
-          <h2>About beta 1.05</h2>
+          <h2>About beta 1.06</h2>
           <p>A public test release ahead of Version 1, provided free of charge so you can try how it works.</p>
         </div>
 
@@ -836,7 +837,7 @@
           <tbody>
             <tr>
               <th scope="row">Version</th>
-              <td>Sidekick Planner Beta 1.05 (1.0.0-beta.6)</td>
+              <td>Sidekick Planner Beta 1.06 (1.0.0-beta.7)</td>
             </tr>
             <tr>
               <th scope="row">Operating system</th>
@@ -852,7 +853,7 @@
             </tr>
             <tr>
               <th scope="row">Expiry dates</th>
-              <td>Beta 1.05 can be used until 31 March 2027, Japan time (the currently planned end date); after that date this version can no longer be started. Beta 1.04 can be used until 31 December 2026, Japan time, and releasing beta 1.05 does not extend it. To keep using the beta on or after 1 January 2027, please update to beta 1.05. The end date may change with the progress of development and testing (an extension is delivered as a new beta version). The expiry date of each version is listed in Section 3 of the <a href="/en/planner-terms">Terms of Use</a>.</td>
+              <td>Beta 1.06 can be used until 31 March 2027, Japan time (the currently planned end date); after that date this version can no longer be started. Beta 1.05 can also be used until 31 March 2027, Japan time, and releasing beta 1.06 does not change it. Beta 1.04 can be used until 31 December 2026, Japan time, and releasing beta 1.05 or 1.06 does not extend it. To keep using the beta on or after 1 January 2027, please update to beta 1.06. The end date may change with the progress of development and testing (an extension is delivered as a new beta version). The expiry date of each version is listed in Section 3 of the <a href="/en/planner-terms">Terms of Use</a>.</td>
             </tr>
             <tr>
               <th scope="row">Download size</th>
@@ -861,22 +862,22 @@
             <tr>
               <th scope="row">Known issues</th>
               <td>
-                <strong>Known issues in beta 1.05</strong> (we plan to improve them in a later beta)
+                <strong>Known issues in beta 1.06</strong> (we plan to improve them in a later beta)
                 <ul>
+                  <li><strong>Star trails at a new shooting location:</strong> At a shooting location you choose for the first time, it may take about 90 seconds before the star trails are shown. Please wait while the calculating indicator is shown.</li>
                   <li><strong>Importing a QR code right after start-up:</strong> If you import a shared QR code right after start-up (before the screen is ready), the imported plan may be shown as 「無効」 (invalid). Import it after the screen shows 「操作可能」 (ready to use), or import the same QR code again. Even when this is shown, your saved shooting plans are not changed.</li>
-                  <li><strong>The map after returning from a shared plan:</strong> After viewing a shared plan and pressing the 「通常の画面に戻る」 (Back to the normal screen) button, the map may not go back to where it was. Even then, the shooting plan, candidates and dates you were viewing stay as they were.</li>
                 </ul>
-                <strong>Carried over from beta 1.04 (still being checked)</strong> (these points were listed for beta 1.04 and stay listed until their resolution in beta 1.05 is confirmed)
+                <strong>Carried over from beta 1.05 (still being checked)</strong> (these points were listed for beta 1.05 and stay listed until their resolution in beta 1.06 is confirmed)
                 <ul>
                   <li><strong>Telephoto composition preview:</strong> If you move the composition frame far at a wide angle (such as 14mm) and then switch to a telephoto lens such as 500mm, the frame may not be shown correctly. Press the 「ターゲットへ戻す（Home）」 (Return to target) button or go back to a wide angle, and it is shown correctly again. The shooting direction, focal length and QR contents are not affected.</li>
                   <li><strong>Annual shooting candidates:</strong> When you click a candidate point on the map, the popup may not show the button for the detailed line of that day. In that case, choose from the candidate date buttons on the left or from the lines on the map.</li>
                 </ul>
-                <strong>About the annual planning data and how to use it</strong> (these are not defects; they describe how beta 1.05 works and how to use it)
+                <strong>About the annual planning data and how to use it</strong> (these are not defects; they describe how beta 1.06 works and how to use it)
                 <ul>
                   <li><strong>Annual planning data for Pearl (dates in 2026):</strong> For subjects other than Mount Fuji, the moon's annual planning data for 2026 is not bundled. Pearl calculations that use the annual planning data therefore cannot include a date in 2026. When 1 January 2027 is the base date, only the reference line for the previous day (31 December 2026), which has no data, is left out, and the reason is shown in the reference-line box on the map. Sun plans are not affected.</li>
                   <li><strong>Annual planning data:</strong> The Mount Fuji 2026 data is carried over from beta 1.04, and some items on the quality of its shooting locations have not been evaluated. The annual planning data is a guide for considering shooting locations and compositions. When you go out to shoot, please check the map, the composition preview and the conditions on site.</li>
                   <li><strong>Outlook preview on narrow screens:</strong> On a narrow screen such as a smartphone, scroll down inside the popup that appears when you tap an annual candidate point, and the 「展望プレビュー」 (Outlook preview) button is shown.</li>
-                  <li><strong>QR map:</strong> The QR map (posting to the map) is not available in beta 1.05.</li>
+                  <li><strong>QR map:</strong> The Planner QR Map is currently in its operator-only stage. Only the operator can list shooting plans on the map; general users cannot list them. Anyone can view the map, share plans by QR code or share URL, and use the smartphone viewer.</li>
                 </ul>
               </td>
             </tr>
@@ -914,7 +915,7 @@
       <div class="wrap">
         <div class="cta-card">
           <h2>Have the next Diamond Fuji computed in advance.</h2>
-          <p>Beta 1.05 is free. If you notice anything while using it, please let us know.</p>
+          <p>Beta 1.06 is free. If you notice anything while using it, please let us know.</p>
           <div class="cta-actions">
             <a class="btn btn-primary btn-lg"
                href="/register-dl?product=planner&src=sidekick-planner&lang=en" onclick="gtag('event','download_trial',{'product':'Sidekick_Planner'})">
