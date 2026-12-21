@@ -14,6 +14,9 @@ process.env.QR_MAP_FIREBASE_PROJECT_ID = PROJECT;
 process.env.QR_MAP_PUBLISH_ENABLED = "true";
 process.env.QR_MAP_VIEW_ENABLED = "true";
 process.env.QR_MAP_DAILY_PUBLISH_LIMIT = "3";   // 決定 185 の限定公開の値
+// b-24（決定 239）：正常系の準備として限定掲載と試験用の鍵を置き、要求に鍵の header を足す。鍵の拒否は test_publish_key_239(_emulator) が確かめる
+import { setLimitedPublishForTest, PUBLISH_KEY_HEADERS } from "../support/publish_key_setup.mjs";
+setLimitedPublishForTest();
 
 const HOST = process.env.FIRESTORE_EMULATOR_HOST || "";
 if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(HOST)) {
@@ -44,7 +47,7 @@ function fakeRes() {
 }
 async function http(method, op, body, query = {}) {
   const res = fakeRes();
-  await handler({ method, query: { op, ...query }, headers: { "content-type": "application/json" }, body }, res);
+  await handler({ method, query: { op, ...query }, headers: { "content-type": "application/json", ...PUBLISH_KEY_HEADERS }, body }, res);
   return res;
 }
 const httpPublish = () => http("POST", "publish", { fragment: GV1, idempotency_key: newKey(), consent_version: "qr-map-consent/2" });

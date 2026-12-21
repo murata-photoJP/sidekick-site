@@ -115,3 +115,33 @@ node tools/qr_map/operator_menu.mjs --env test|production [--log-dir <dir>]
 - 案内の文言（`MAP_STOPPED_NOTICE`・`PUBLISH_LIMIT_NOTICE`）は Human の確認待ち。
 - dev server（`tools/qr_map/dev_server.mjs`、emulator 専用）は、未設定なら `QR_MAP_VIEW_ENABLED=true` にする。本番・Preview の環境変数は Human が設定する（このリポジトリの変更では設定しない）。
 - tests：`tests/qr_map/unit/test_view_switch_184.mjs`、`tests/qr_map/emulator/test_view_switch_184_emulator.mjs`、`tests/qr_map/unit/test_limit_notice_185.mjs`、`tests/qr_map/emulator/test_limit_notice_185_emulator.mjs`、`tests/qr_map/browser_184/test_planner_map_stopped_184.py`。
+
+## 10. 掲載モードと掲載鍵（b-24、Human 決定 239、β1.06）
+
+- 取り決め：`BETA106_B24_PUBLISH_KEY_CONTRACT_20261221_v1.md`（site ↔ Planner）。実装：`api/_qr_map/publish_gate.js`。
+- `QR_MAP_PUBLISH_MODE`
+  - 値は `closed`（掲載停止）・`limited`（限定掲載、鍵が要る）・`open`（一般掲載）の 3 つだけ。
+  - 未設定・空・上以外の値（大文字・空白入りを含む）は掲載を断る（`503 PUBLISH_DISABLED`）。設定の欠落や不正な値で一般掲載にはならない。
+  - β1.06 の公開形態は `limited`（決定 239 の 2：掲載できるのは Human 本人だけ。地図と Viewer は誰でも閲覧できる）。
+  - `open` にするのは、法的レビューなどの条件を満たした後に、Human が別に承認したときだけ。コードの変更は要らない。
+- `QR_MAP_PUBLISH_KEY_SHA256`
+  - 掲載鍵の SHA-256（64 桁の 16 進）。鍵そのものは置かない。
+  - 鍵の差し替えの間だけ、`,` で区切って 2 つまで並べてよい。
+  - 未設定・空・形の不正な値が 1 つでもあれば、`limited` の掲載はすべて断る（`503 PUBLISH_DISABLED`、server の log に理由だけ出す）。
+- 鍵の header は `X-Sidekick-Publish-Key`。鍵が無い・形が不正・一致しないときは `403 PUBLISH_KEY_REQUIRED`（どの場合も同じ code）。
+  比較は一定時間で行い、Firestore に接続する前に断る。断った要求は掲載・冪等・日次の数を何も書かない。
+- 今までの停止手段との関係：
+  - 全体停止（`QR_MAP_VIEW_ENABLED`）が先に効く（`503 MAP_STOPPED`）。
+  - 鍵が通った後も、新規掲載の停止（`QR_MAP_PUBLISH_ENABLED`）と日次の上限は今までどおり store が判定する。
+  - tile の `publishing`（地図の「受け付けていない」の帯）は、今までどおり `QR_MAP_PUBLISH_ENABLED` だけで決まる。
+  - 取り消し（unpublish）・詳細（open）・tile・運営の掲載停止 CLI・cleanup は、モードと鍵の設定に関係なく動く。
+- 鍵の作り方と置き場所（Human の作業。このリポジトリの変更では設定しない）：
+  - 鍵は Human 本人の PC にだけ置く。Git・配布物・公開の JavaScript・log・QR・URL に入れない。
+  - 作り方の例（Human の PC で、出力を Planner の鍵の欄へ入れる）：`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
+  - SHA-256 の求め方の例：`node -e "process.stdin.once('data',d=>console.log(require('crypto').createHash('sha256').update(d.toString().trim()).digest('hex')))"` に鍵を入力する。
+  - Vercel の Production に `QR_MAP_PUBLISH_MODE=limited` と `QR_MAP_PUBLISH_KEY_SHA256=<SHA-256>` を置き、再デプロイする。本番の設定の変更は、別の承認による。
+  - 鍵の差し替え：新しい鍵の SHA-256 を `,` で足して再デプロイ → Planner の鍵を新しいものに替える → 古い SHA-256 を外して再デプロイ。
+  - 鍵が漏れたとき：その SHA-256 を外して再デプロイする（急ぐときは `QR_MAP_PUBLISH_MODE=closed`）。
+- dev server（emulator 専用）は、未設定なら `QR_MAP_PUBLISH_MODE=open` で動く。`limited` を試すときは、試験用の鍵の SHA-256 と一緒に渡す。
+- tests：`tests/qr_map/unit/test_publish_key_239.mjs`、`tests/qr_map/emulator/test_publish_key_239_emulator.mjs`。
+  既存の掲載の試験は、正常系の準備として `tests/qr_map/support/publish_key_setup.mjs`（試験用の鍵。秘密ではない）を使う（決定 239 で承認）。

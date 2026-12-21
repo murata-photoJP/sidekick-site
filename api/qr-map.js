@@ -18,13 +18,18 @@
 //   決定 184（③-a、β1.06）: QR_MAP_VIEW_ENABLED が "true" 以外（未設定・不正値を含む）の間は、tile・open・publish を
 //   503 { error: "MAP_STOPPED" }（no-store、Firestore に接続しない）。unpublish・X-3 の op・運営停止（CLI）・cleanup は止めない。
 //
+//   b-24（β1.06、決定 239）: publish は QR_MAP_PUBLISH_MODE（closed / limited / open）で受け付ける人を決める。未設定・不正は
+//   503 PUBLISH_DISABLED。limited では header X-Sidekick-Publish-Key の SHA-256 が QR_MAP_PUBLISH_KEY_SHA256 と一致しなければ
+//   403 PUBLISH_KEY_REQUIRED（鍵の設定が不正なら 503 PUBLISH_DISABLED）。どれも Firestore に接続する前（_qr_map/publish_gate.js）。
+//
 // 詳細は POST にする: link の先読みや crawler の GET で掲載期限が延びないように。
-// 保存も log もしないもの: IP / IP hash / User-Agent / raw token / fragment の中身。
+// 保存も log もしないもの: IP / IP hash / User-Agent / raw token / fragment の中身 / 掲載鍵（header の値）。
 "use strict";
 
 const { CONSTANTS, readEnv } = require("./_qr_map/config");
 const { getQrMapFirestore, QrMapConfigError } = require("./_qr_map/firestore");
 const { createStore, QrMapError } = require("./_qr_map/store");
+const { checkPublishGate } = require("./_qr_map/publish_gate");
 
 function send(res, status, body, cacheControl) {
   res.setHeader("Cache-Control", cacheControl || "no-store");
@@ -89,6 +94,15 @@ async function handler(req, res) {
       const parsed = readJsonBody(req);
       if (parsed.error) return send(res, parsed.error === "BODY_TOO_LARGE" ? 413 : 400, { error: parsed.error });
       const body = parsed.value;
+      // β1.06 b-24（決定 239）：掲載モードと掲載鍵。Firestore に接続する前に判定する。設定の欠落・不正は断る（fail-closed）。
+      // 鍵の値は log に出さない（reason は設定の不備のときだけで、値を含まない）
+      if (op === "publish") {
+        const gate = checkPublishGate(req.headers, env);
+        if (gate) {
+          if (gate.reason) console.error("qr-map publish refused:", gate.reason);
+          return send(res, gate.status, { error: gate.code });
+        }
+      }
       const store = storeFactory(env);
       if (op === "publish") {
         const publishArgs = {

@@ -30,6 +30,9 @@ export function assertEmulatorOnly(env = process.env) {
   if (env.QR_MAP_PUBLISH_ENABLED === undefined) env.QR_MAP_PUBLISH_ENABLED = "true";
   // 決定 184: 閲覧の停止スイッチは未設定だと停止側。local 確認（emulator 専用）では、明示が無ければ閲覧できる状態で始める
   if (env.QR_MAP_VIEW_ENABLED === undefined) env.QR_MAP_VIEW_ENABLED = "true";
+  // b-24（決定 239）: 掲載モードも未設定だと掲載を断る側。local 確認（emulator 専用）では、明示が無ければ open で始める。
+  // limited を試すときは QR_MAP_PUBLISH_MODE=limited と試験用の鍵の QR_MAP_PUBLISH_KEY_SHA256 を渡す（本番の鍵は使わない）
+  if (env.QR_MAP_PUBLISH_MODE === undefined) env.QR_MAP_PUBLISH_MODE = "open";
 }
 
 const TYPES = {

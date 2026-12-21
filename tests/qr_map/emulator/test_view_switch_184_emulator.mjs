@@ -20,6 +20,9 @@ delete process.env.QR_MAP_VIEW_ENABLED;
 process.env.QR_MAP_REQUIRE_EMULATOR = "1";
 process.env.QR_MAP_FIREBASE_PROJECT_ID = PROJECT;
 process.env.QR_MAP_DAILY_PUBLISH_LIMIT = "1000";
+// b-24（決定 239）：正常系の準備として限定掲載と試験用の鍵を置き、要求に鍵の header を足す。鍵の拒否は test_publish_key_239(_emulator) が確かめる
+import { setLimitedPublishForTest, PUBLISH_KEY_HEADERS } from "../support/publish_key_setup.mjs";
+setLimitedPublishForTest();
 const LOG_PARENT = process.env.QR_MAP_OPERATOR_LOG_DIR || tmpdir();
 mkdirSync(LOG_PARENT, { recursive: true });
 const LOG_DIR = mkdtempSync(join(LOG_PARENT, "v184-"));
@@ -57,7 +60,7 @@ function fakeRes() {
 }
 async function http(method, op, body, query = {}, h = handler, headers = {}) {
   const res = fakeRes();
-  await h({ method, query: { op, ...query }, headers: { "content-type": "application/json", ...headers }, body }, res);
+  await h({ method, query: { op, ...query }, headers: { "content-type": "application/json", ...PUBLISH_KEY_HEADERS, ...headers }, body }, res);
   return res;
 }
 function setFlags({ view, publish }) {

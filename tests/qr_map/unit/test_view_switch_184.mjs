@@ -4,6 +4,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
+// b-24（決定 239）：正常系の準備として限定掲載と試験用の鍵を置き、要求に鍵の header を足す。鍵の拒否は test_publish_key_239 が確かめる
+import { setLimitedPublishForTest, PUBLISH_KEY_HEADERS } from "../support/publish_key_setup.mjs";
+setLimitedPublishForTest();
 
 const require = createRequire(import.meta.url);
 const handler = require("../../../api/qr-map.js");
@@ -31,7 +34,7 @@ function fakeRes() {
   return res;
 }
 async function call(op, { method = op === "tile" ? "GET" : "POST", body = { plan_id: "a".repeat(32) }, query = {}, h = handler, headers = {} } = {}) {
-  const req = { method, query: { op, ...query }, headers: { "content-type": "application/json", ...headers }, body };
+  const req = { method, query: { op, ...query }, headers: { "content-type": "application/json", ...PUBLISH_KEY_HEADERS, ...headers }, body };
   const res = fakeRes();
   await h(req, res);
   return res;

@@ -6,6 +6,9 @@ import { createRequire } from "node:module";
 
 // 決定 184 の閲覧スイッチ（未設定なら停止）を有効にする。停止の確認は test_view_switch_184 が独立して行う（Human 決定 191 PJ-06）
 process.env.QR_MAP_VIEW_ENABLED = "true";
+// b-24（決定 239）：正常系の準備として限定掲載と試験用の鍵を置き、要求に鍵の header を足す。鍵の拒否は test_publish_key_239 が確かめる
+import { setLimitedPublishForTest, PUBLISH_KEY_HEADERS } from "../support/publish_key_setup.mjs";
+setLimitedPublishForTest();
 const require = createRequire(import.meta.url);
 const handler = require("../../../api/qr-map.js");
 const { readEnv, CONSTANTS } = require("../../../api/_qr_map/config.js");
@@ -29,7 +32,7 @@ function fakeRes() {
   return res;
 }
 async function publish(body) {
-  const req = { method: "POST", query: { op: "publish" }, headers: { "content-type": "application/json" }, body };
+  const req = { method: "POST", query: { op: "publish" }, headers: { "content-type": "application/json", ...PUBLISH_KEY_HEADERS }, body };
   const res = fakeRes();
   await handler(req, res);
   return res;
