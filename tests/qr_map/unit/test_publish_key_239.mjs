@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { TEST_PUBLISH_KEY, TEST_PUBLISH_KEY_SHA256 } from "../support/publish_key_setup.mjs";
 
@@ -174,6 +176,42 @@ test("K-9 publish 以外（取り消し・詳細・tile）は、モードと鍵�
       assert.equal((await call("tile", { query: { z: "10", x: "1", y: "1" } })).statusCode, 200);
       assert.deepEqual(calls, ["unpublish", "open", "tile"], JSON.stringify(env));
     });
+  }
+});
+
+test("K-11 本番の経路（dev_server を通さない別の process、VERCEL_ENV=production、store の差し替えなし）で、モードが未設定なら 503 PUBLISH_DISABLED。api のコードは既定の値を置かない", () => {
+  // dev_server.mjs の「未設定なら open」（emulator 専用）が本番の api に入り込まないことを確かめる（統括の依頼、取り決め §4）。
+  // 子の process は api/qr-map.js だけを読み込む。env は最小（親の QR_MAP_* を渡さない）。Firestore の接続は作られない（その前に断る）。
+  const root = new URL("../../../", import.meta.url);
+  const apiPath = new URL("api/qr-map.js", root).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+  const code = `
+    const handler = require(${JSON.stringify(apiPath)});
+    const res = { statusCode: null, headers: {}, body: undefined };
+    res.setHeader = (k, v) => { res.headers[k] = v; };
+    res.status = (c) => { res.statusCode = c; return res; };
+    res.json = (b) => { res.body = b; return res; };
+    const before = process.env.QR_MAP_PUBLISH_MODE;
+    handler({ method: "POST", query: { op: "publish" }, headers: { "content-type": "application/json", "x-sidekick-publish-key": ${JSON.stringify(TEST_PUBLISH_KEY)} },
+      body: { fragment: "x", idempotency_key: "k", consent_version: "qr-map-consent/2" } }, res).then(() => {
+      console.log(JSON.stringify({ status: res.statusCode, body: res.body, modeBefore: before === undefined ? null : before,
+        modeAfter: process.env.QR_MAP_PUBLISH_MODE === undefined ? null : process.env.QR_MAP_PUBLISH_MODE }));
+    });`;
+  const env = { VERCEL_ENV: "production", QR_MAP_VIEW_ENABLED: "true", QR_MAP_PUBLISH_ENABLED: "true",
+    QR_MAP_PUBLISH_KEY_SHA256: TEST_PUBLISH_KEY_SHA256 };
+  if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
+  const r = spawnSync(process.execPath, ["-e", code], { env, encoding: "utf8", timeout: 30_000 });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout.trim().split("\n").pop());
+  assert.deepEqual(out, { status: 503, body: { error: "PUBLISH_DISABLED" }, modeBefore: null, modeAfter: null });
+  // api/ の source に QR_MAP_PUBLISH_MODE を書き込む・既定の値を置くコードが無いこと（dev_server だけが置く）
+  const apiDir = new URL("api/", root);
+  const files = readdirSync(apiDir, { recursive: true }).filter((f) => String(f).endsWith(".js"));
+  for (const f of files) {
+    const text = readFileSync(new URL(String(f).replace(/\\/g, "/"), apiDir), "utf8");
+    // 代入の形だけを見る（env.X = / env["X"] = / ??= / ||=）。説明のコメントの「QR_MAP_PUBLISH_MODE = "closed" | …」は対象外
+    assert.ok(!/(\.QR_MAP_PUBLISH_MODE|\[\s*["']QR_MAP_PUBLISH_MODE["']\s*\])\s*(=(?!=)|\?\?=|\|\|=)/.test(text),
+      "api/" + f + " が QR_MAP_PUBLISH_MODE に値を置いている");
+    assert.ok(!/QR_MAP_PUBLISH_MODE\s*\|\|/.test(text) && !/QR_MAP_PUBLISH_MODE\s*\?\?/.test(text), "api/" + f + " に既定の値がある");
   }
 });
 
