@@ -1,44 +1,44 @@
 {
   "product": "Sidekick QR",
   "role": "Web app（iframe の中で動く。analytics なし・noindex、HD-SIDEKICKQR-018）",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "portable_identity": {
-    "version": "1.1.2",
-    "artifact": "SidekickQR-1.1.2.zip",
-    "artifact_sha256": "699b48de5ed68d619741d2d2a41a278bcf7c50a6633c5c832957896cbe70412b",
-    "portable_entry_sha256": "6b93a8baf762052e77e3b8d4ba271959477b7a48cc976e83e798f874ae01f911",
+    "version": "1.1.3",
+    "artifact": "SidekickQR-1.1.3.zip",
+    "artifact_sha256": "a575f4f8af11842bb8aa6557fa2bbb7831fb2defe7721e1e40e31c45152b1c9c",
+    "portable_entry_sha256": "1ac339afcb865dca9f45b1e882ec81f2fdc5c9996526f8955f3bc4d59d485279",
     "note": "core の js/*.js = ZIP の「Sidekick QR/js/*.js」と byte 一致。app.html = ZIP の「Sidekick QR/Sidekick QR.html」＋ Web 版の script 1 行。Web 版だけの module: web_share.js"
   },
   "source_repository": "Sidekick QR（nas sidekickQR.git）",
-  "source_commit": "2666d10e05366b7b1738b2440c529c618e5a0c26",
+  "source_commit": "76b30e709ad52983adb7aa254ac733b4744d4636",
   "entry": "app.html",
   "exported_by": "tools/export_web_app.py",
   "files": [
     {
       "path": "app.html",
-      "bytes": 8997,
-      "sha256": "0125fc7f458bcd046aa8d8513d210b7fbece577aa9a691d84e70a800d809bf97",
+      "bytes": 9815,
+      "sha256": "9ead84e24a11d3f8305bb20ce68fa23a860896ca5a54d9cce1ba96430a89d815",
       "source": "app/index.html ＋ Web 版の script を読む 1 行（名前は app.html）",
       "role": "web entry（Portable の入口 ＋ 1 行）"
     },
     {
       "path": "js/app.js",
-      "bytes": 11118,
-      "sha256": "2174b9a83bc386a954569695ed3997ba0a1973b1b63a3fd608850ba6999d3c5c",
+      "bytes": 11447,
+      "sha256": "9429c1eb08501b2af5463ecaa9730af8e35db3d2ead5ce3e10db76cbf463f91b",
       "source": "app/js/app.js",
       "role": "core（Portable と byte 一致）"
     },
     {
       "path": "js/card_engine.js",
-      "bytes": 10692,
-      "sha256": "d1233520e84e6cef9fc10b79d177e10c35d5582300b9165925e71fba2c850556",
+      "bytes": 12090,
+      "sha256": "81b118ece01d56a70eb050d39871dcca8e8fde2c28bfa2eb88f44a3423b93289",
       "source": "app/js/card_engine.js",
       "role": "core（Portable と byte 一致）"
     },
     {
       "path": "js/card_template.js",
-      "bytes": 6563,
-      "sha256": "a43c2e3c46a4617513f64f12795272b0d12bb056a5056d55be925abb3397d710",
+      "bytes": 7508,
+      "sha256": "9f1722b05cf5b4c42759d4b75041c13d0cfbc5d8056203a0f22a4dea888d787d",
       "source": "app/js/card_template.js",
       "role": "core（Portable と byte 一致）"
     },
@@ -51,8 +51,8 @@
     },
     {
       "path": "js/image_adapter.js",
-      "bytes": 3784,
-      "sha256": "ca554d5468e41573cd8d72d293868821ef9cd8676a8eef47f968bdb1fbc03165",
+      "bytes": 4062,
+      "sha256": "23769924ca32b78b66a65d438534ba0d0f1cc8387af78b340fc3cacd2c04dfeb",
       "source": "app/js/image_adapter.js",
       "role": "core（Portable と byte 一致）"
     },

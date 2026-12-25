@@ -44,9 +44,12 @@
 
   // Card の幅に合わせた画像の枠と、その中に全体を収める位置。縮小は高品質で 1 回だけ行い、Card Engine は等倍で置く
   // （Card Engine の `image(cardWidth)` の戻り値の形）。
-  function containedPhoto(bitmap, cardWidth) {
+  // fixedHeight（任意、1.1.3 追加）: 枠の高さを外から決める（Card の形を固定したとき）。無ければ今までどおり写真の縦横比から決める。
+  function containedPhoto(bitmap, cardWidth, fixedHeight) {
     const ratio = bitmap.height / bitmap.width;
-    const areaHeight = Math.round(cardWidth * Math.min(Math.max(ratio, AREA_RATIO_MIN), AREA_RATIO_MAX));
+    const areaHeight = fixedHeight === undefined
+      ? Math.round(cardWidth * Math.min(Math.max(ratio, AREA_RATIO_MIN), AREA_RATIO_MAX))
+      : Math.max(1, Math.round(fixedHeight));
     const scale = Math.min(cardWidth / bitmap.width, areaHeight / bitmap.height);
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));

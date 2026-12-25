@@ -36,7 +36,8 @@ PORTABLE_ENTRY = {"1.0.0": "6cee5c4d3bd61e6d193eb615001a674d1fea9af88f3daa7e0c37
                   "1.0.1": "6cee5c4d3bd61e6d193eb615001a674d1fea9af88f3daa7e0c37129e30c30dd1",
                   "1.1.0": "3298f60fc5b81bb62578ec09bd27ef113a849c8ade322377f782c5dacb71337d",
                   "1.1.1": "f72a7a68d652b77ca33d4655f9dae6a86d86e4ac3c7cd8df077f03a71dc384fc",   # 1.1.1: 画像の D&D（HD-SIDEKICKQR-032 / -033）
-                  "1.1.2": "6b93a8baf762052e77e3b8d4ba271959477b7a48cc976e83e798f874ae01f911"}   # 1.1.2: タイトル任意・URL の空欄の案内（HD-SIDEKICKQR-034〜036）
+                  "1.1.2": "6b93a8baf762052e77e3b8d4ba271959477b7a48cc976e83e798f874ae01f911",   # 1.1.2: タイトル任意・URL の空欄の案内（HD-SIDEKICKQR-034〜036）
+                  "1.1.3": "1ac339afcb865dca9f45b1e882ec81f2fdc5c9996526f8955f3bc4d59d485279"}   # 1.1.3: カードの形（HD-SIDEKICKQR-038 / -039）
 WEB_ENTRY_LINE = b'\n<script src="js/web_share.js"></script>'
 WEB_ONLY = {"js/web_share.js"}
 # 1.0.1（HD-SIDEKICKQR-023、SidekickQR-1.0.1.zip sha256 0447c2e8…）: 1.0.0 と違うのは card_template.js（Secondary = /card/qr）だけ
@@ -78,6 +79,17 @@ PORTABLE_1_1_2 = {
     "js/card_template.js": "a43c2e3c46a4617513f64f12795272b0d12bb056a5056d55be925abb3397d710",
     "js/exif_reader.js": "5520ff92e66d1ced7dea714653e75135e8d1210b497a8c865b9946b08ae43c2a",
     "js/image_adapter.js": "ca554d5468e41573cd8d72d293868821ef9cd8676a8eef47f968bdb1fbc03165",
+    "js/qr_encoder.js": "60cb49d492b0d12e70375f8a6ad56f70d2571bc71f3c69647880fc392608d1e9",
+    "js/startup_check.js": "0e5f24c7e2e26ec3e75a0bcb746887e9c7c089d8b5542d0016da9daa7cc43684",
+    "js/url_policy.js": "15b3ae650ebceedfb090498bc1af1ca592ed2601c52628cd03b54122e7fecd90",
+}
+# 1.1.3（HD-SIDEKICKQR-039、SidekickQR-1.1.3.zip sha256 a575f4f8…）: Card の形 = 写真に合わせる / 正方形 1:1 / 縦長 4:5
+PORTABLE_1_1_3 = {
+    "js/app.js": "9429c1eb08501b2af5463ecaa9730af8e35db3d2ead5ce3e10db76cbf463f91b",
+    "js/card_engine.js": "81b118ece01d56a70eb050d39871dcca8e8fde2c28bfa2eb88f44a3423b93289",
+    "js/card_template.js": "9f1722b05cf5b4c42759d4b75041c13d0cfbc5d8056203a0f22a4dea888d787d",
+    "js/exif_reader.js": "5520ff92e66d1ced7dea714653e75135e8d1210b497a8c865b9946b08ae43c2a",
+    "js/image_adapter.js": "23769924ca32b78b66a65d438534ba0d0f1cc8387af78b340fc3cacd2c04dfeb",
     "js/qr_encoder.js": "60cb49d492b0d12e70375f8a6ad56f70d2571bc71f3c69647880fc392608d1e9",
     "js/startup_check.js": "0e5f24c7e2e26ec3e75a0bcb746887e9c7c089d8b5542d0016da9daa7cc43684",
     "js/url_policy.js": "15b3ae650ebceedfb090498bc1af1ca592ed2601c52628cd03b54122e7fecd90",
@@ -161,9 +173,10 @@ PORTABLE = {
     "1.1.0": (PORTABLE_1_1_0, "67d36101f28f604918d5f70ecbfe4d9fbc26213da865bf572f55a294ed992564"),
     "1.1.1": (PORTABLE_1_1_1, "013d7a5d7a85b7dbc43db0e0161051415ce787cd01be1ba7d6681644d55192ba"),
     "1.1.2": (PORTABLE_1_1_2, "699b48de5ed68d619741d2d2a41a278bcf7c50a6633c5c832957896cbe70412b"),
+    "1.1.3": (PORTABLE_1_1_3, "a575f4f8af11842bb8aa6557fa2bbb7831fb2defe7721e1e40e31c45152b1c9c"),
 }
-# production の /sidekick-qr-app/ は 2026-09-30 から 1.1.0（HD-SIDEKICKQR-030）、2026-10-10 から 1.1.1（HD-SIDEKICKQR-033）、2026-10-25 から 1.1.2（HD-SIDEKICKQR-036）
-EXPECTED_VERSION = {VALIDATION_DIR / "sidekick-qr-app": "1.0.0", REPO_ROOT / "sidekick-qr-app": "1.1.2"}
+# production の /sidekick-qr-app/ は 2026-09-30 から 1.1.0（HD-SIDEKICKQR-030）、2026-10-10 から 1.1.1（HD-SIDEKICKQR-033）、2026-10-25 から 1.1.2（HD-SIDEKICKQR-036）、2026-12-25 から 1.1.3（HD-SIDEKICKQR-039）
+EXPECTED_VERSION = {VALIDATION_DIR / "sidekick-qr-app": "1.0.0", REPO_ROOT / "sidekick-qr-app": "1.1.3"}
 
 
 @pytest.mark.parametrize("copy", _app_copies(), ids=lambda p: p.relative_to(REPO_ROOT).as_posix())

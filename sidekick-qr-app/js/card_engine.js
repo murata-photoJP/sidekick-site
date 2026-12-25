@@ -65,8 +65,11 @@
   // input:
   //   qrPng:   Blob（QR の PNG。**加工しない**。等倍・整数座標・補間なしで置く）
   //   noPrimary（任意、1.1.2 追加）: true なら主 QR を置かない（qrPng 不要）。Card の幅 = minWidth、文字は帯の幅いっぱいまで使える。
-  //   image:   async (cardWidth) => ({source, x, y, width, height, areaHeight, areaFill?})
+  //   image:   async (cardWidth, areaHeight?) => ({source, x, y, width, height, areaHeight, areaFill?})
   //            上段の画像領域（高さ areaHeight）に source を (x, y, width, height) で描く。areaFill があれば先に領域をその色で塗る（contain の余白）。
+  //            aspect があるときは、Engine が決めた画像領域の高さを 2 つ目の引数で渡す。戻り値の areaHeight はその値と同じでなければならない。
+  //   aspect（任意、1.1.3 追加）: Card の高さ / 幅（1 = 正方形、1.25 = 4:5）。あれば Card の高さ = round(幅 × aspect) に固定し、
+  //            帯（文字・QR・branding）の高さを引いた残りを画像領域にする。無ければ今までどおり（高さ = 画像領域 ＋ 帯）。
   //   title:   見出し 1 行（空なら描かず、行をその分上に詰める。1.1.2 追加）
   //   lines:   [[label, value], ...]（label が空なら値だけの行）
   //            frame（任意、2026-09-30 追加）: {x, y, width, height, lineWidth, color} があれば、写真の周りにその矩形の細線を描く（Sidekick QR 1.1.0 の mat / frame）。
@@ -95,13 +98,21 @@
     if (qr && brandQr && (brandQr.naturalWidth >= qrWidth || brandQr.naturalHeight >= qrHeight)) {
       throw new CardEngineError("SECONDARY_QR_TOO_LARGE", "the secondary QR must be smaller than the main QR");
     }
-    const picture = await input.image(cardWidth);
-
     // 見出し・行が占める高さ（下の ③ と同じ送り幅）。Secondary QR はこの下に置くので、足りなければ帯を伸ばす。
     let textHeight = input.title ? 76 : 0;
     for (const [label] of input.lines || []) textHeight += (label ? 36 : 0) + 60;
     const bandInner = brandQr ? Math.max(qrHeight, textHeight + 16 + brandQr.naturalHeight) : Math.max(qrHeight, textHeight);
     const bandHeight = bandInner + 2 * pad;
+
+    // 形の固定（1.1.3）: Card の高さを決めてから、帯を引いた残りを画像領域として Adapter に渡す。
+    const aspect = input.aspect === undefined || input.aspect === null ? null : Number(input.aspect);
+    if (aspect !== null && !(aspect > 0 && Number.isFinite(aspect))) throw new CardEngineError("BAD_ASPECT", "the aspect must be a positive number");
+    const fixedArea = aspect === null ? null : Math.round(cardWidth * aspect) - bandHeight;
+    if (fixedArea !== null && fixedArea < 2 * pad) throw new CardEngineError("NO_ROOM_FOR_IMAGE", "the card is too short for the image");
+    const picture = fixedArea === null ? await input.image(cardWidth) : await input.image(cardWidth, fixedArea);
+    if (fixedArea !== null && picture.areaHeight !== fixedArea) {
+      throw new CardEngineError("IMAGE_AREA_MISMATCH", "the image area does not match the fixed card shape");
+    }
     const canvas = document.createElement("canvas");
     canvas.width = cardWidth;
     canvas.height = picture.areaHeight + bandHeight;

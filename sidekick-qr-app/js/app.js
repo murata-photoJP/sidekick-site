@@ -35,6 +35,8 @@
     let sequence = 0;
     let exifSequence = 0;
     const mode = () => ($("mode-exif").checked ? "exif" : "url");
+    const shapeInputs = [$("shape-auto"), $("shape-square"), $("shape-portrait45")];
+    const shape = () => (shapeInputs.find((input) => input.checked) || shapeInputs[0]).value;   // Card の形（1.1.3、HD-SIDEKICKQR-038）
 
     const setStatus = (text, isError) => {
       status.textContent = text || "";
@@ -160,6 +162,7 @@
     });
 
     for (const input of [titleInput, descriptionInput]) input.addEventListener("input", inputsChanged);
+    for (const input of shapeInputs) input.addEventListener("change", inputsChanged);
     urlInput.addEventListener("input", () => { inputsChanged(); checkUrlField(); });
 
     makeButton.addEventListener("click", async () => {
@@ -182,7 +185,7 @@
       makeButton.disabled = true;
       setStatus("カードを作っています…", false);
       try {
-        const built = await root.SidekickQrCard.render({ mode: cardMode, bitmap, title, description, href: payload });
+        const built = await root.SidekickQrCard.render({ mode: cardMode, bitmap, title, description, href: payload, shape: shape() });
         if (mine !== sequence) return;                  // 作っている間に入力が変わった
         current = { blob: built.card, url: URL.createObjectURL(built.card) };
         image.src = current.url;

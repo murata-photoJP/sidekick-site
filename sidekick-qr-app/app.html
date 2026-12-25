@@ -41,6 +41,7 @@
   .choices{display:flex;flex-wrap:wrap;gap:8px 18px}
   .choices label{display:flex;align-items:center;gap:6px;font-weight:400;margin:0}
   .field-title{font-weight:700;margin:14px 0 4px}
+  fieldset.shapes{margin-top:14px}
   .exif-text{margin:4px 0 0;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font:inherit;font-size:.95rem;min-height:1.6em;white-space:pre-wrap}
   .encoded code{white-space:pre-wrap}
   [hidden]{display:none !important}
@@ -104,6 +105,17 @@
 
     <label for="description">説明 <span class="optional">（任意・1行）</span></label>
     <input id="description" type="text" maxlength="120" autocomplete="off">
+
+    <!-- Card の形（1.1.3、HD-SIDEKICKQR-038）: 写真に合わせる（今までどおり）/ 正方形 1:1 / 縦長 4:5（Instagram 向け）。 -->
+    <fieldset class="modes shapes">
+      <legend>4. カードの形</legend>
+      <div class="choices">
+        <label><input type="radio" name="shape" id="shape-auto" value="auto" checked> 写真に合わせる</label>
+        <label><input type="radio" name="shape" id="shape-square" value="square"> 正方形（1:1）</label>
+        <label><input type="radio" name="shape" id="shape-portrait45" value="portrait45"> 縦長（4:5）</label>
+      </div>
+      <p class="hint">正方形・縦長（4:5）は Instagram 向けです。どの形でも、写真は切り取らずに全体を収めます。</p>
+    </fieldset>
 
     <div class="actions"><button id="make-card" type="button">カードを作成</button></div>
     <p id="status" role="status" aria-live="polite"></p>

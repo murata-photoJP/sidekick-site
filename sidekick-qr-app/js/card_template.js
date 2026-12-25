@@ -36,10 +36,16 @@
   const MAT = 48;                // 写真の上・左・右の余白（px）。下は帯の余白（Card Engine の padding）が続く
   const FRAME_GAP = 12;          // 写真の縁と細線の間（px）
   const FRAME_WIDTH = 2;         // 細線の太さ（px）
+  // Card の形（1.1.3、HD-SIDEKICKQR-038）: 値 = Card の高さ / 幅。null = 写真に合わせる（1.1.2 までと同じ）。
+  // square / portrait45 は Instagram 向け。Card の高さを固定し、帯を引いた残りに写真の全体を収める（切り取らない）。
+  const SHAPES = Object.freeze({ auto: null, square: 1, portrait45: 5 / 4 });
 
-  // Card の幅 → 写真の位置・大きさ・frame（Card Engine の `image(cardWidth)` の戻り値の形）
-  function photoLayout(bitmap, cardWidth, style) {
-    const inner = root.SidekickQrImage.containedPhoto(bitmap, cardWidth - 2 * MAT);
+  // Card の幅 → 写真の位置・大きさ・frame（Card Engine の `image(cardWidth, areaHeight?)` の戻り値の形）
+  // areaHeight（任意、1.1.3）: Card の形を固定したときに Engine が決めた画像領域の高さ。上の MAT を引いた枠に写真を収める。
+  function photoLayout(bitmap, cardWidth, style, areaHeight) {
+    const inner = areaHeight === undefined
+      ? root.SidekickQrImage.containedPhoto(bitmap, cardWidth - 2 * MAT)
+      : root.SidekickQrImage.containedPhoto(bitmap, cardWidth - 2 * MAT, areaHeight - MAT);
     const x = inner.x + MAT;
     const y = inner.y + MAT;
     const outset = FRAME_GAP + FRAME_WIDTH;
@@ -50,11 +56,13 @@
     };
   }
 
-  // {mode = "url", bitmap, title, description, href}。href = URL mode では利用者の URL、EXIF mode では EXIF Viewer の URL
+  // {mode = "url", bitmap, title, description, href, shape = "auto"}。shape = SHAPES の名前（1.1.3）。href = URL mode では利用者の URL、EXIF mode では EXIF Viewer の URL
   //   href が null なら主 QR の無い Card（地 = STYLES.none、Secondary QR だけ。1.1.2-rc.2、HD-SIDEKICKQR-035）
   //   → {card: Blob(PNG), mode, payload, qrPng: Blob(PNG) | null, qr | null, secondaryQrPng: Blob(PNG), secondaryQr}
-  async function render({ mode = "url", bitmap, title, description, href }) {
+  async function render({ mode = "url", bitmap, title, description, href, shape = "auto" }) {
     if (!STYLES[mode] || mode === "none") throw new Error("unknown card mode");
+    if (!Object.prototype.hasOwnProperty.call(SHAPES, shape)) throw new Error("unknown card shape");
+    const aspect = SHAPES[shape];
     const noPrimary = href === null;
     const style = noPrimary ? STYLES.none : STYLES[mode];
     const payload = noPrimary ? null : href;
@@ -66,15 +74,16 @@
     const card = await root.SidekickCardEngine.compose({
       qrPng,
       noPrimary,
-      image: async (cardWidth) => photoLayout(bitmap, cardWidth, style),
+      aspect,
+      image: async (cardWidth, areaHeight) => photoLayout(bitmap, cardWidth, style, areaHeight),
       title,
       lines: description ? [["", description]] : [],
       branding: { ...BRANDING, qrPng: secondaryQrPng },
       style: { background: style.background, rule: style.rule, ink: style.ink, subInk: style.subInk },
     });
-    return { card, mode, payload, qrPng, qr, secondaryQrPng, secondaryQr };
+    return { card, mode, shape, payload, qrPng, qr, secondaryQrPng, secondaryQr };
   }
 
   root.SidekickQrCard = Object.freeze({ render, photoLayout, BRANDING, PRODUCT_PAGE_URL, QR_SCALE, QR_BORDER, SECONDARY_QR_SCALE,
-                                        SECONDARY_QR_BORDER, STYLES, MAT, FRAME_GAP, FRAME_WIDTH });
+                                        SECONDARY_QR_BORDER, STYLES, SHAPES, MAT, FRAME_GAP, FRAME_WIDTH });
 })(typeof window === "undefined" ? globalThis : window);
